@@ -1,5 +1,15 @@
 // Visites 3D des programmes sur les pages ville du site (www.glrimmobilier.com/neuf/<ville>/<programme>/).
 //
+// Version 10, PRÉPARÉE le 30/11/2026, pas encore en ligne (attend le « déploie » d'Alex) ; dépend de
+// 20261130_plans_3d_selection.sql (fonction neuf_3d_selection, à appliquer au même moment).
+// « Ma sélection » (Alex, 30/11/2026 : « Le but, ça va être que le client […] puisse sélectionner les
+// appartements qu'il veut mettre dans son panier et sur lequel il veut qu'on discute. ») : l'action
+// « inscrire » accepte « selection: [clés de logement] » (12 caractères hexadécimaux, 20 au plus, le reste
+// ignoré) ; les logements retrouvés dans le programme « p » sont écrits sur la même ligne de note
+// (« Sélection : A701 T2 43,85 m² 7e ; … », 600 caractères au plus). Clé inconnue ou d'un autre programme :
+// ignorée. Sans « selection », ou si la lecture échoue, comportement identique à la v9.
+// Version 9 en ligne : anciennes/index_v9.ts.
+//
 // Version 9, en ligne depuis le 27/11/2026 (« deploie » d'Alex) ; dépend de 20261127_plans_masse.sql et
 // 20261127_plans_12_pages.sql ; pages jusqu'à 12) : plan de masse du
 // promoteur après le formulaire, GET ?p=<clé programme>&t=<jeton>&doc=masse[&page=n] → { url, expire, pages }.
@@ -91,6 +101,60 @@ function texte(v: unknown, max: number): string {
 
 const RE_EMAIL = /^[^@\s]{1,64}@[^@\s.]+(\.[^@\s.]+)+$/;
 const RE_CLE = /^[0-9a-f]{12}$/;
+const SELECTION_MAX = 20;                // logements de « Ma sélection » pris en compte (v10)
+const SELECTION_TEXTE_MAX = 600;         // longueur maximale du morceau « Sélection : … » de la note (v10)
+
+// v10 : clés de « Ma sélection » envoyées par la page ; tout ce qui n'est pas une clé est ignoré.
+function clesSelection(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  const vues = new Set<string>();
+  for (const x of v.slice(0, 100)) {
+    const c = typeof x === "string" ? x.trim().toLowerCase() : "";
+    if (RE_CLE.test(c)) vues.add(c);
+    if (vues.size >= SELECTION_MAX) break;
+  }
+  return [...vues];
+}
+
+// v10 : « A701 T2 43,85 m² 7e » ; étage 0 = RDC, 1 = 1er, négatif = sous-sol.
+function etageTexte(e: unknown): string {
+  const s = String(e ?? "").trim();
+  if (!s) return "";
+  if (!/^-?\d+$/.test(s)) return s.slice(0, 20);
+  const n = Number(s);
+  if (n === 0) return "RDC";
+  if (n === 1) return "1er";
+  if (n < 0) return "sous-sol " + (-n);
+  return n + "e";
+}
+
+function logementTexte(l: any): string {
+  const morceaux: string[] = [];
+  if (l?.numero) morceaux.push(texte(l.numero, 20));
+  if (l?.typo) morceaux.push(texte(l.typo, 10));
+  const surf = Number(l?.surface);
+  if (l?.surface !== null && l?.surface !== undefined && Number.isFinite(surf) && surf > 0) {
+    morceaux.push(String(Math.round(surf * 100) / 100).replace(".", ",") + " m" + String.fromCharCode(178));
+  }
+  const et = etageTexte(l?.etage);
+  if (et) morceaux.push(et);
+  return morceaux.join(" ");
+}
+
+function selectionTexte(logements: any[]): string {
+  const parts = logements.map(logementTexte).filter(Boolean);
+  if (!parts.length) return "";
+  let t = "Sélection : ";
+  for (let i = 0; i < parts.length; i++) {
+    const morceau = (i ? " ; " : "") + parts[i];
+    if (t.length + morceau.length > SELECTION_TEXTE_MAX - 20) {
+      t += ` ; et ${parts.length - i} autre${parts.length - i > 1 ? "s" : ""}`;
+      break;
+    }
+    t += morceau;
+  }
+  return t + ".";
+}
 
 async function sha256(s: string): Promise<string> {
   const hache = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
@@ -199,7 +263,18 @@ async function inscrire(req: Request, cors: Record<string, string>) {
     return repondre({ error: "indisponible" }, 503, cors);
   }
   const quoi = nomProg ? `programme ${nomProg}${villeProg ? " à " + villeProg : ""}` : `programme ${cle}`;
-  const trace = `[${aujourdhui}] Formulaire visite 3D du site : ${quoi}. Accord de recontact donné.`;
+  // v10 : « Ma sélection ». Lecture en base des seuls logements de ce programme ; en cas d'échec, la fiche
+  // est enregistrée comme en v9, sans la sélection.
+  let selTxt = "";
+  const cles = clesSelection(body.selection);
+  if (cles.length) {
+    try {
+      const { data: sel, error } = await supabase.rpc("neuf_3d_selection", { p_programme: cle, p_lots: cles });
+      if (!error && Array.isArray(sel)) selTxt = selectionTexte(sel);
+    } catch (_) { selTxt = ""; }
+  }
+  const trace = `[${aujourdhui}] Formulaire visite 3D du site : ${quoi}. Accord de recontact donné.` +
+    (selTxt ? " " + selTxt : "");
 
   let contactId: string | null = null;
   try {
