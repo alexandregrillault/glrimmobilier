@@ -1,6 +1,7 @@
 -- « Ma sélection » du site : détail des logements choisis par le client, pour la note de sa fiche.
 --
--- PRÉPARÉE, NON APPLIQUÉE : à appliquer au même « déploie » d'Alex que plans-3d v10 (qui l'appelle).
+-- Appliquée le 30/11/2026 (migration « plans_3d_selection ») au « Déploie et pousse » d'Alex, juste avant
+-- plans-3d v10, qui l'appelle.
 -- Demande d'Alex du 30/11/2026 (session mère) : « Le but, ça va être que le client […] puisse sélectionner
 -- les appartements qu'il veut mettre dans son panier et sur lequel il veut qu'on discute. »
 -- Lecture seule, additive (nouvelle fonction), réservée à la clé de service (edge function plans-3d).

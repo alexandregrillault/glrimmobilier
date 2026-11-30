@@ -1,7 +1,7 @@
 // Visites 3D des programmes sur les pages ville du site (www.glrimmobilier.com/neuf/<ville>/<programme>/).
 //
-// Version 10, PRÉPARÉE le 30/11/2026, pas encore en ligne (attend le « déploie » d'Alex) ; dépend de
-// 20261130_plans_3d_selection.sql (fonction neuf_3d_selection, à appliquer au même moment).
+// Version 10, en ligne depuis le 30/11/2026 (« Déploie et pousse » d'Alex) ; dépend de
+// 20261130_plans_3d_selection.sql (fonction neuf_3d_selection, appliquée juste avant).
 // « Ma sélection » (Alex, 30/11/2026 : « Le but, ça va être que le client […] puisse sélectionner les
 // appartements qu'il veut mettre dans son panier et sur lequel il veut qu'on discute. ») : l'action
 // « inscrire » accepte « selection: [clés de logement] » (12 caractères hexadécimaux, 20 au plus, le reste
