@@ -1,9 +1,9 @@
 // Dépôt des documents d'immeuble du promoteur par le robot de pige (session Pige et robots) : plans d'étage,
 // parking, notice, façades, coupes, toiture, plan de situation, perspectives, et lien de la maquette 3D.
 //
-// Version 1, préparée le 01/12/2026, NON DÉPLOYÉE (attend le « déploie » d'Alex). Décision d'Alex relayée par la
-// session mère : documents rangés « chez les deux » (Mac mini et base, en privé), affichés nulle part tant qu'il
-// ne le demande pas. Dépend de 20261201_documents_programme_plans_etage.sql et 20261201_immeubles_depot.sql.
+// Version 1, déployée le 01/12/2026 sur les mots d'Alex transmis par la session mère : « applique, déploie et
+// pousse ». Décision d'Alex relayée par la session mère : documents rangés « chez les deux » (Mac mini et base,
+// en privé), affichés nulle part tant qu'il ne le demande pas. Dépend de 20261201_documents_programme_plans_etage.sql et 20261201_immeubles_depot.sql.
 // verify_jwt = false : le robot n'a que la clé publique et la clé du robot (app_secrets « robot_pige »), que la
 // fonction vérifie elle-même (robot_immeubles_verifier) avant toute chose.
 //

@@ -1,10 +1,13 @@
 -- Documents d'immeuble du promoteur (plans d'étage, parking, notice, façades, coupes, toiture, situation,
 -- perspectives) déposés par le robot de pige dans un espace privé « immeubles ».
 --
--- PRÉPARÉE, PAS APPLIQUÉE. Demande de la session Pige et robots (01/12/2026) après la décision d'Alex, relayée par
--- la session mère, de ranger ces documents « chez les deux » (Mac mini et base, en privé). Affichés nulle part
--- (ni CRM ni site) tant qu'Alex ne le demande pas. S'applique seulement sur les mots d'Alex, avant le déploiement
--- de l'edge function immeubles-depot, qui l'appelle.
+-- Demande de la session Pige et robots (01/12/2026) après la décision d'Alex, relayée par la session mère, de ranger
+-- ces documents « chez les deux » (Mac mini et base, en privé). Affichés nulle part (ni CRM ni site) tant qu'Alex
+-- ne le demande pas.
+-- APPLIQUÉE le 01/12/2026 (migration « immeubles_depot ») sur les mots d'Alex transmis par la session mère :
+-- « applique, déploie et pousse » ; puis edge function immeubles-depot v1 déployée.
+-- Relu après application : espace immeubles privé (public = false, 60 Mo, 6 types), aucune policy de stockage
+-- qui l'ouvre ; trois fonctions security definer, exécution pour service_role seulement (ni anon ni authenticated).
 --
 -- Additive : un espace de stockage privé et trois fonctions réservées à la clé de service. Rien n'est retiré,
 -- effacé ni réécrit ; aucune policy de stockage (seule la clé de service lit et écrit l'espace).
