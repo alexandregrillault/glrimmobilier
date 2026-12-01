@@ -1,8 +1,12 @@
 -- Plans d'étage d'un programme (documents promoteur en plus du plan de masse et de la plaquette).
 --
--- PRÉPARÉE, PAS APPLIQUÉE. Demandée le 01/12/2026 par la session mère, pour la session Plans 3D, où Alex a dit
--- que certains promoteurs donnent d'autres documents utiles pour les immeubles, « comme des plans d'étages,
--- des maquettes 3D ». S'applique seulement sur les mots d'Alex.
+-- Demandée le 01/12/2026 par la session mère, pour la session Plans 3D, où Alex a dit que certains promoteurs
+-- donnent d'autres documents utiles pour les immeubles, « comme des plans d'étages, des maquettes 3D ».
+-- APPLIQUÉE le 01/12/2026 (migration « documents_programme_plans_etage ») sur les mots d'Alex transmis par la
+-- session mère : « applique et pousse ». Alex a choisi de ranger les documents d'immeuble au Mac mini et en base,
+-- en privé ; ils ne sont affichés nulle part (ni CRM ni site) tant qu'il ne le demande pas.
+-- Relu après application : colonne jsonb présente, contrôle documents_programme_plans_etage_forme en place,
+-- 1 440 lignes, 0 remplie, RLS et policy documents_programme_lecture inchangées, aucun accès anon.
 --
 -- Une seule colonne ajoutée à documents_programme, vide partout au départ. Rien n'est retiré, effacé ni réécrit.
 -- Les maquettes 3D ont déjà leur colonne (maquette_3d_url, vide sur les 1 440 lignes au 01/12/2026).
