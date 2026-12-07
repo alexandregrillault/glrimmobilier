@@ -11209,7 +11209,7 @@ const _denoncEnCours = {};
 function denoncCharger(contactId, apres) {
   if (!contactId || _denoncEnCours[contactId]) return;
   _denoncEnCours[contactId] = true;
-  fetch(SUPABASE_URL + '/rest/v1/denonciations?select=plateforme,compte,promoteur,programme,ville,statut,fait_le,suivi_le,detail,civilite,nom_utilise,nom_promoteur,nom_verif,nom_verifie_le,preuve_niveau,portee,paternite_fin&statut=neq.essai&contact_id=eq.' + encodeURIComponent(contactId) + '&order=fait_le.desc&limit=200',
+  fetch(SUPABASE_URL + '/rest/v1/denonciations?select=plateforme,compte,promoteur,programme,ville,statut,fait_le,suivi_le,suivi_detail,detail,civilite,nom_utilise,nom_promoteur,nom_verif,nom_verifie_le,preuve_niveau,portee,paternite_fin&statut=neq.essai&contact_id=eq.' + encodeURIComponent(contactId) + '&order=fait_le.desc&limit=200',
     { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SB_BEARER } })
     .then(r => r.ok ? r.json() : [])
     .then(rows => { _denonc[contactId] = Array.isArray(rows) ? rows : []; if (apres) apres(); })
@@ -11265,39 +11265,66 @@ function _denoncRaison(detail) {
   if (/absent de la liste de la plateforme|client absent/i.test(t)) return 'envoyé, mais le client n\'apparaît pas chez le promoteur';
   return 'le site du promoteur n\'a pas accepté l\'envoi';
 }
-// Les 4 états (demande d'Alex du 17/11/2026) : [libellé, couleur, explication, famille]
-//   vert = dénoncé et retrouvé chez le promoteur · bleu = envoyé, à vérifier (seul le message du site le dit)
-//   rouge = refusé ou déjà connu du promoteur · orange = à dénoncer à la main, ou contact créé sans dénonciation
-const DENONC_COUL = { vert: 'var(--success)', bleu: '#2F6FB0', rouge: 'var(--danger)', orange: 'var(--warning)' };
+// Les états en toutes lettres (demande d'Alex du 07/12/2026 : « que les vendeurs puissent voir si la
+// dénonciation du client est bien validée ou refusée ou en attente ») : [libellé, couleur, explication, famille]
+//   validee = le promoteur a dit oui · refusee = il a dit non · connu = il connaissait déjà le client
+//   attente = envoyée chez un promoteur dont on lit la réponse · sansretour = promoteur qui ne répond jamais
+//   adenoncer = rien n'est parti (échec du robot, à faire à la main, contact créé, paternité finie)
+const DENONC_COUL = { validee: 'var(--success)', refusee: 'var(--danger)', connu: 'var(--danger)', attente: '#2F6FB0', sansretour: '#5E7A88', adenoncer: 'var(--warning)' };
+// Promoteurs dont l'intranet n'affiche aucune réponse (tour des intranets du 07/12/2026). En attendant
+// la case « réponse lue » par compte (denonciation_comptes), proposée à Alex et pas encore créée.
+const DENONC_SANS_RETOUR = ['iselection', 'pichet', 'pirphi', 'greencity', 'lppromotion', 'inovefa', 'mydbi', 'saintagne', 'concilio'];
+// Phrase de suivi écrite par le robot pour être lue telle quelle (Immo-Lead depuis le 08/12/2026) :
+// « Validée : … », « Refusée : … », « Autre demande sur ce programme : … ». Le reste (copie de page,
+// en-tête de mail) n'est jamais affiché.
+function _denoncPhrases(d) {
+  const lignes = String((d && d.suivi_detail) || '').split(/\n+/).map(s => s.trim()).filter(Boolean);
+  const ok = /^(Validée|Refusée|Annulée|En attente|Non retrouvée|Inscrite)\b/i;
+  return {
+    phrase: lignes.length && ok.test(lignes[0]) ? lignes[0] : '',
+    autre: lignes.find(s => /^Autre demande sur ce programme/i.test(s)) || ''
+  };
+}
 function denoncEtat(d) {
   const jj = x => x ? new Date(x).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) : '';
+  const { phrase, autre } = _denoncPhrases(d);
+  const plus = autre ? ' ' + autre + ' (pour information, ça n\'empêche pas de travailler le client).' : '';
+  const jusqua = d && d.paternite_fin ? ', paternité jusqu\'au ' + jj(d.paternite_fin) : '';
+  const promo = d ? (d.promoteur || d.compte || 'le promoteur') : 'le promoteur';
   if (d && (d.statut === 'envoyee' || d.statut === 'acceptee')) {
     // Promoteurs en deux étapes (Link-app…, constat d'Alex du 24/11/2026) : le robot a créé la fiche du contact,
-    // la dénonciation sur le programme reste à faire. Un mail d'acceptation du promoteur repasse la ligne en vert.
+    // la dénonciation sur le programme reste à faire. Un mail d'acceptation du promoteur la fait passer « Validée ».
     if (d.statut === 'envoyee' && d.preuve_niveau === 'contact')
-      return ['Contact créé le ' + jj(d.fait_le) + ' · à dénoncer', DENONC_COUL.orange,
-        'Le robot a créé la fiche du client chez le promoteur, mais ne l\'a pas encore dénoncé sur le programme. Dénonce-le à la main sur l\'intranet du promoteur.', 'orange'];
+      return ['À dénoncer · contact créé le ' + jj(d.fait_le), DENONC_COUL.adenoncer,
+        'Le robot a créé la fiche du client chez le promoteur, mais ne l\'a pas encore dénoncé sur le programme. Dénonce-le à la main sur l\'intranet du promoteur.', 'adenoncer'];
     if (d.paternite_fin && new Date(d.paternite_fin + 'T23:59:59') < new Date())
-      return ['Paternité finie le ' + jj(d.paternite_fin) + ' · à redénoncer', DENONC_COUL.orange,
-        'Le promoteur accordait la paternité jusqu\'au ' + jj(d.paternite_fin) + '. Dénonce à nouveau à la main.', 'orange'];
-    if (d.preuve_niveau === 'message')
-      return ['Envoyé le ' + jj(d.fait_le) + ' · à vérifier', DENONC_COUL.bleu,
-        'Le site du promoteur a confirmé l\'envoi, mais le robot n\'a pas revu le client dans sa liste. Vérifie sur l\'intranet du promoteur.', 'bleu'];
-    return ['Dénoncé le ' + jj(d.fait_le) + (d.statut === 'acceptee' ? ', pris en charge' : '') + (d.paternite_fin ? ' · jusqu\'au ' + jj(d.paternite_fin) : ''),
-      DENONC_COUL.vert, 'Envoyé et retrouvé chez le promoteur' + (d.paternite_fin ? ', paternité jusqu\'au ' + jj(d.paternite_fin) : '') + '.', 'vert'];
+      return ['À dénoncer · paternité finie le ' + jj(d.paternite_fin), DENONC_COUL.adenoncer,
+        'Le promoteur accordait la paternité jusqu\'au ' + jj(d.paternite_fin) + '. Dénonce à nouveau à la main.', 'adenoncer'];
+    if (d.statut === 'acceptee')
+      return ['Validée le ' + jj(d.suivi_le || d.fait_le), DENONC_COUL.validee,
+        (phrase || 'Validée par ' + promo + (d.suivi_le ? ' le ' + jj(d.suivi_le) : '') + jusqua + '.') + plus, 'validee'];
+    if (DENONC_SANS_RETOUR.includes(d.plateforme))
+      return ['Envoyée le ' + jj(d.fait_le) + ', sans retour du promoteur', DENONC_COUL.sansretour,
+        'Ce promoteur n\'envoie pas de réponse : la dénonciation est enregistrée chez lui le ' + jj(d.fait_le) + jusqua
+        + (d.preuve_niveau === 'message' ? ', à vérifier sur son site.' : '.') + plus, 'sansretour'];
+    return ['En attente depuis le ' + jj(d.fait_le), DENONC_COUL.attente,
+      (phrase || 'Envoyée le ' + jj(d.fait_le) + ', le promoteur n\'a pas encore répondu' + jusqua + '.') + plus, 'attente'];
   }
-  if (d && (d.statut === 'deja_connu' || d.statut === 'refusee'))
-    return [d.statut === 'refusee' ? 'Refusé par le promoteur' : 'Déjà connu du promoteur', DENONC_COUL.rouge,
-      'Le promoteur connaissait déjà ce client : commission non garantie.', 'rouge'];
+  if (d && d.statut === 'refusee')
+    return ['Refusée le ' + jj(d.suivi_le || d.fait_le), DENONC_COUL.refusee,
+      (phrase || 'Refusée par ' + promo + ' : commission non garantie.') + plus, 'refusee'];
+  if (d && d.statut === 'deja_connu')
+    return ['Déjà connu du promoteur', DENONC_COUL.connu,
+      'Le promoteur connaissait déjà ce client : commission non garantie.' + plus, 'connu'];
   if (d && d.statut === 'echec' && (d._echecs || 1) < 2)
-    return ['Pas encore dénoncé · le robot réessaie', DENONC_COUL.orange,
-      'Premier essai du robot raté (' + _denoncRaison(d.detail) + '). Il réessaie ; si c\'est urgent, dénonce à la main.', 'orange'];
+    return ['À dénoncer · le robot réessaie', DENONC_COUL.adenoncer,
+      'Premier essai du robot raté (' + _denoncRaison(d.detail) + '). Il réessaie ; si c\'est urgent, dénonce à la main.', 'adenoncer'];
   if (d && d.statut === 'echec')
-    return ['À dénoncer à la main', DENONC_COUL.orange, 'Le robot a échoué deux fois : ' + _denoncRaison(d.detail) + '.', 'orange'];
+    return ['À dénoncer à la main', DENONC_COUL.adenoncer, 'Le robot a échoué deux fois : ' + _denoncRaison(d.detail) + '.', 'adenoncer'];
   if (d && d.statut === 'a_faire_main')
-    return ['À dénoncer à la main', DENONC_COUL.orange, d.detail || 'Le robot ne peut pas le faire seul.', 'orange'];
-  return ['À dénoncer à la main', DENONC_COUL.orange,
-    'Aucune dénonciation automatique pour ce programme (promoteur pas branché au robot, ou programme hors des villes du client).', 'orange'];
+    return ['À dénoncer à la main', DENONC_COUL.adenoncer, d.detail || 'Le robot ne peut pas le faire seul.', 'adenoncer'];
+  return ['À dénoncer à la main', DENONC_COUL.adenoncer,
+    'Aucune dénonciation automatique pour ce programme (promoteur pas branché au robot, ou programme hors des villes du client).', 'adenoncer'];
 }
 function denoncPastille(d) {
   const [txt, c, aide] = denoncEtat(d);
@@ -11494,11 +11521,14 @@ function eqFicheDenonciationsHtml(l) {
     .sort((a, b) => (a.ville || '').localeCompare(b.ville || '', 'fr') || (a.programme || '').localeCompare(b.programme || '', 'fr'));
   if (!liste.length) return '';
   const n = (f) => liste.filter(d => denoncEtat(d)[3] === f).length;
+  const pl = (k, un, plusieurs) => n(k) ? n(k) + ' ' + (n(k) > 1 ? plusieurs : un) : '';
   const resume = [
-    n('vert') ? n('vert') + ' vérifié' + (n('vert') > 1 ? 's' : '') : '',
-    n('bleu') ? n('bleu') + ' à vérifier' : '',
-    n('rouge') ? n('rouge') + ' déjà connu' + (n('rouge') > 1 ? 's' : '') + ' ou refusé' + (n('rouge') > 1 ? 's' : '') : '',
-    n('orange') ? n('orange') + ' à faire à la main' : ''
+    pl('validee', 'validée', 'validées'),
+    pl('refusee', 'refusée', 'refusées'),
+    pl('connu', 'déjà connu', 'déjà connus'),
+    pl('attente', 'en attente', 'en attente'),
+    pl('sansretour', 'sans retour', 'sans retour'),
+    pl('adenoncer', 'à dénoncer', 'à dénoncer')
   ].filter(Boolean).join(' · ');
   return `<div style="margin-top:14px;background:var(--surface2);border:1px solid var(--border);border-radius:11px;padding:12px 14px">
     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">
@@ -11506,7 +11536,7 @@ function eqFicheDenonciationsHtml(l) {
       <span style="font-size:11.5px;color:var(--muted)">${_vEsc(resume)}</span>
     </div>
     ${liste.map(d => `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px 10px;flex-wrap:wrap;font-size:12.5px;padding:6px 0;border-top:1px solid var(--border)">
-      <span><strong>${_vEsc(d.programme || '')}</strong> <span style="color:var(--muted)">· ${_vEsc(d.promoteur || d.compte || '')}${d.ville ? ' · ' + _vEsc(d.ville) : ''}</span>${denoncNomVerifHtml(d)}${denoncEtat(d)[3] !== 'vert' ? '<br><span style="font-size:11.5px;color:var(--muted)">' + _vEsc(denoncEtat(d)[2]) + '</span>' : ''}</span>
+      <span><strong>${_vEsc(d.programme || '')}</strong> <span style="color:var(--muted)">· ${_vEsc(d.promoteur || d.compte || '')}${d.ville ? ' · ' + _vEsc(d.ville) : ''}</span>${denoncNomVerifHtml(d)}<br><span style="font-size:11.5px;color:var(--muted)">${_vEsc(denoncEtat(d)[2])}</span></span>
       ${denoncPastille(d)}
     </div>`).join('')}
   </div>`;
@@ -11537,24 +11567,22 @@ function _selDenoncResume() {
   const id = _selCtx && _selCtx.lead && _selCtx.lead.id;
   if (!el) return;
   if (!id || !(id in _denonc) || !_selCtx.libres.length) { el.innerHTML = ''; return; }
-  const vus = {}, manquants = [], aVerifier = [], connus = [];
+  const vus = {}, manquants = [], connus = [];
   _selCtx.libres.forEach(b => {
     const nom = _selNomProgramme(b), k = _denoncNorm(nom);
     if (!k || vus[k]) return;
     vus[k] = true;
     const f = denoncEtat(denoncPour(id, nom, b.promoteur))[3];
-    if (f === 'rouge') connus.push(nom);
-    else if (f === 'bleu') aVerifier.push(nom);
-    else if (f === 'orange') manquants.push(nom);
+    if (f === 'refusee' || f === 'connu') connus.push(nom);
+    else if (f === 'adenoncer') manquants.push(nom);
   });
-  if (!manquants.length && !connus.length && !aVerifier.length) {
-    el.innerHTML = '<div style="font-size:12px;color:var(--success);margin:0 0 12px">Tous les programmes de cette sélection sont dénoncés et vérifiés chez le promoteur.</div>';
+  if (!manquants.length && !connus.length) {
+    el.innerHTML = '<div style="font-size:12px;color:var(--success);margin:0 0 12px">Tous les programmes de cette sélection sont dénoncés.</div>';
     return;
   }
   const lignes = [];
   if (manquants.length) lignes.push('<strong>À dénoncer à la main</strong> : ' + manquants.map(_vEsc).join(', ') + '.');
-  if (aVerifier.length) lignes.push('Envoyé, à vérifier sur l\'intranet du promoteur : ' + aVerifier.map(_vEsc).join(', ') + '.');
-  if (connus.length) lignes.push('Déjà connu du promoteur, commission non garantie : ' + connus.map(_vEsc).join(', ') + '.');
+  if (connus.length) lignes.push('Refusé ou déjà connu du promoteur, commission non garantie : ' + connus.map(_vEsc).join(', ') + '.');
   el.innerHTML = `<div style="font-size:12px;color:var(--warning);border:1px solid var(--warning);border-radius:9px;padding:9px 12px;margin:0 0 12px;line-height:1.5">
     ${lignes.join('<br>')}<br><span style="color:var(--muted)">L'envoi reste possible.</span></div>`;
 }
@@ -11606,7 +11634,7 @@ function eqFicheSelectionsHtml(l) {
       g.idx.push(i);
     });
     const groupe = groupes.length > 1 || (groupes[0] && groupes[0].idx.length > 1);
-    // Dénonciation de chaque programme envoyé (4 états, demande d'Alex du 17/11/2026)
+    // Dénonciation de chaque programme envoyé (états en toutes lettres, demande d'Alex du 07/12/2026)
     const denoncDe = (b, prog) => (l.id in _denonc) ? ' ' + denoncPastille(denoncPour(l.id, prog || _selNomProgramme(b), b.promoteur)) : '';
     const lotHtml = (b, i) => {
       const a = avis[String(i)] || {};

@@ -24,11 +24,11 @@ LEADS.append({'id': 'c4', 'nom': 'Morgane', 'prenom': 'Morgane', 'statut': 'Nouv
               'date_lead': '2026-11-10', 'lieu': 'Ivry-sur-Seine (94200)', 'appels': []})
 LEADS.append({'id': 'c5', 'nom': 'Morgane Lafargue', 'prenom': 'Morgane', 'nom_famille': 'Lafargue', 'statut': 'Suivi', 'vendeur': 'Louis',
               'date_lead': '2026-11-10', 'lieu': 'Ivry-sur-Seine (94200)', 'appels': []})
-# Les 4 états (demande d'Alex du 17/11/2026), affichés à côté des programmes des sélections envoyées
+# Les états en toutes lettres (demande d'Alex du 07/12/2026), aussi à côté des programmes des sélections envoyées
 LEADS.append({'id': 'c6', 'nom': 'Paul Quatre', 'prenom': 'Paul', 'nom_famille': 'Quatre', 'civilite': 'Monsieur', 'statut': 'Sélections',
               'vendeur': 'Louis', 'date_lead': '2026-11-12', 'lieu': 'Clamart (92140)', 'appels': []})
 DENONC_C6 = [
-    {'compte': 'mydbi', 'promoteur': 'DEMATHIEU BARD', 'programme': 'Les Terrasses Mansart', 'ville': 'Clamart', 'statut': 'envoyee',
+    {'plateforme': 'mydbi', 'compte': 'mydbi', 'promoteur': 'DEMATHIEU BARD', 'programme': 'Les Terrasses Mansart', 'ville': 'Clamart', 'statut': 'envoyee',
      'fait_le': '2026-11-12T17:30:00+00:00', 'preuve_niveau': 'liste', 'portee': 'programme', 'paternite_fin': '2099-12-12',
      'detail': 'Envoyé et retrouvé dans la liste de la plateforme'},
     {'compte': 'catella', 'promoteur': 'CATELLA', 'programme': 'Le Square', 'ville': 'Clamart', 'statut': 'envoyee',
@@ -42,6 +42,16 @@ DENONC_C6 = [
     # Link-app : contact créé seulement, pas encore dénoncé sur le programme (24/11/2026)
     {'compte': 'linkapp_primavefa', 'promoteur': 'PRIMAVEFA', 'programme': 'Linea Rosa', 'ville': 'Clamart', 'statut': 'envoyee',
      'fait_le': '2026-11-14T10:00:00+00:00', 'preuve_niveau': 'contact', 'portee': 'client', 'detail': 'Envoyé et retrouvé dans la liste de la plateforme'},
+    # Immo-Lead (robot du 08/12/2026) : phrase de suivi affichable, « Autre demande » pour information
+    {'plateforme': 'immolead', 'compte': 'wemo', 'promoteur': 'WEMO', 'programme': 'Belvédère', 'ville': 'Clamart', 'statut': 'acceptee',
+     'fait_le': '2026-11-20T10:00:00+00:00', 'suivi_le': '2026-12-08T08:00:00+00:00', 'portee': 'programme',
+     'suivi_detail': 'Validée : notre demande figure sur la fiche Immo-Lead du client, sans sens interdit.\nAutre demande sur ce programme : 02/12/2026'},
+    {'plateforme': 'immolead', 'compte': 'care', 'promoteur': 'CARE PROMOTION', 'programme': 'Horizon', 'ville': 'Clamart', 'statut': 'refusee',
+     'fait_le': '2026-11-20T10:00:00+00:00', 'suivi_le': '2026-12-03T08:00:00+00:00', 'portee': 'programme',
+     'suivi_detail': 'Refusée : demande annulée le 03/12/2026 par le promoteur.'},
+    {'plateforme': 'immolead', 'compte': 'logih', 'promoteur': 'LOGI H', 'programme': 'Canopée', 'ville': 'Clamart', 'statut': 'envoyee',
+     'fait_le': '2026-11-21T10:00:00+00:00', 'portee': 'programme',
+     'suivi_detail': 'Théophile ROUYER\nUtilisateur\nMes contacts\nRecherche programmes et lots'},
     {'compte': 'bouygues', 'promoteur': 'BOUYGUES', 'programme': 'Retrospective', 'ville': 'Clamart', 'statut': 'echec',
      'fait_le': '2026-11-13T11:00:00+00:00', 'portee': 'programme', 'detail': 'programme « Retrospective » absent des suggestions Bouygues'},
     {'compte': 'bouygues', 'promoteur': 'BOUYGUES', 'programme': 'Retrospective', 'ville': 'Clamart', 'statut': 'echec',
@@ -115,7 +125,7 @@ with sync_playwright() as p:
         page.evaluate("eqOuvrirFiche('c1')")
         page.wait_for_function("document.getElementById('eq-fiche-corps') && document.getElementById('eq-fiche-corps').innerText.includes('DÉNONCIATIONS') || (document.getElementById('eq-fiche-corps')||{innerText:''}).innerText.toLowerCase().includes('dénonciations')", timeout=5000)
         txt = page.inner_text('#eq-fiche-corps')
-        for attendu in ('Stand Up', 'Dénoncé le 09/11', 'Déjà connu du promoteur', 'pris en charge', '2 vérifiés · 1 déjà connu ou refusé',
+        for attendu in ('Stand Up', 'En attente depuis le 09/11', 'Déjà connu du promoteur', 'Validée le 09/11', '1 validée · 1 déjà connu · 1 en attente',
                         'Au nom de « Client Test », vérifié chez le promoteur le 10/11', 'Chez le promoteur : « CLIENT »'):
             if attendu not in txt: erreurs.append(f'{nom} : fiche sans « {attendu} »')
         if 'À dénoncer à la main' in txt or 'réessaie' in txt: erreurs.append(f'{nom} : l\'échec de Stand Up l\'emporte sur l\'envoi')
@@ -128,13 +138,13 @@ with sync_playwright() as p:
         page.evaluate("eqOuvrirSelection('c1')")
         page.wait_for_selector('#eq-sel-modal')
         page.evaluate("bs => { _selCtx.libres = bs; selAjouterLibreRefresh(); }", BIENS)
-        page.wait_for_function("document.getElementById('sel-libres').innerText.includes('Dénoncé le')", timeout=5000)
+        page.wait_for_function("document.getElementById('sel-libres').innerText.includes('En attente depuis le')", timeout=5000)
         lots = page.inner_text('#sel-libres')
-        for attendu in ('Dénoncé le 09/11', 'Déjà connu du promoteur', 'À dénoncer à la main'):
+        for attendu in ('En attente depuis le 09/11', 'Déjà connu du promoteur', 'À dénoncer à la main'):
             if attendu not in lots: erreurs.append(f'{nom} : lots sans « {attendu} »')
         resume = page.inner_text('#sel-denonc-resume')
         if 'À dénoncer à la main : Passage Des Arts' not in resume: erreurs.append(f'{nom} : résumé manquants : {resume!r}')
-        if 'Déjà connu du promoteur, commission non garantie : Icone' not in resume: erreurs.append(f'{nom} : résumé déjà connu : {resume!r}')
+        if 'Refusé ou déjà connu du promoteur, commission non garantie : Icone' not in resume: erreurs.append(f'{nom} : résumé déjà connu : {resume!r}')
         if 'envoi reste possible' not in resume: erreurs.append(f'{nom} : le résumé ne dit pas que l\'envoi reste possible')
         if page.is_disabled('#sel-btn-valider'): erreurs.append(f'{nom} : bouton d\'envoi bloqué')
         page.evaluate("() => { const r = document.getElementById('sel-denonc-resume'); if (r) r.scrollIntoView(); }")
@@ -200,23 +210,29 @@ with sync_playwright() as p:
         page.click("#eq-nom-ecart button")
         page.wait_for_function("!document.getElementById('eq-nom-ecart')", timeout=5000)
 
-        # 7. Les 4 états à côté des programmes des sélections envoyées
+        # 7. Les états à côté des programmes des sélections envoyées
         page.evaluate("ss => { _eqSelectionsAll = ss; }", SEL_C6)
         page.evaluate("eqOuvrirFiche('c6')")
-        page.wait_for_function("(document.getElementById('eq-fiche-corps')||{innerText:''}).innerText.includes('à vérifier')", timeout=5000)
+        page.wait_for_function("(document.getElementById('eq-fiche-corps')||{innerText:''}).innerText.includes('sans retour du promoteur')", timeout=5000)
         txt = page.inner_text('#eq-fiche-corps')
+        for attendu in ('Validée le 08/12', 'Validée : notre demande figure sur la fiche Immo-Lead', 'Autre demande sur ce programme : 02/12/2026 (pour information',
+                        'Refusée le 03/12', 'Refusée : demande annulée le 03/12/2026 par le promoteur.', 'En attente depuis le 21/11',
+                        '1 validée · 1 refusée · 1 déjà connu · 3 en attente · 1 sans retour · 3 à dénoncer'):
+            if attendu not in txt: erreurs.append(f'{nom} : fiche c6 sans « {attendu} »')
+        for interdit in ('Théophile ROUYER', 'Le promoteur connaissait déjà ce client : commission non garantie.\nRefus', 'pris en charge'):
+            if interdit in txt: erreurs.append(f'{nom} : fiche c6 affiche « {interdit} »')
         sel = txt[txt.lower().index('sélections envoyées'):] if 'sélections envoyées' in txt.lower() else ''
-        for attendu in ('Dénoncé le 12/11 · jusqu\'au 12/12', 'Envoyé le 13/11 · à vérifier', 'Déjà connu du promoteur',
-                        'À dénoncer à la main', 'Paternité finie le 01/10 · à redénoncer', 'Contact créé le 14/11 · à dénoncer'):
+        for attendu in ('Envoyée le 12/11, sans retour du promoteur', 'En attente depuis le 13/11', 'Déjà connu du promoteur',
+                        'À dénoncer à la main', 'À dénoncer · paternité finie le 01/10', 'À dénoncer · contact créé le 14/11'):
             if attendu not in sel: erreurs.append(f'{nom} : sélections envoyées sans « {attendu} »')
         etats = page.evaluate("""() => { const r = {}; ['Les Terrasses Mansart','Le Square','Villa Flora','Les Hauts de Clamart','Jardin Secret','Panorama','Retrospective','Iris'].forEach(p => {
             const b = { programme: p, promoteur: (_eqSelectionsAll[0].biens.find(x => x.programme === p) || {}).promoteur };
             r[p] = denoncEtat(denoncPour('c6', p, b.promoteur))[3]; }); return r; }""")
-        voulu = {'Les Terrasses Mansart': 'vert', 'Le Square': 'bleu', 'Villa Flora': 'rouge', 'Les Hauts de Clamart': 'bleu',
-                 'Jardin Secret': 'orange', 'Panorama': 'orange', 'Retrospective': 'orange', 'Iris': 'orange'}
+        voulu = {'Les Terrasses Mansart': 'sansretour', 'Le Square': 'attente', 'Villa Flora': 'connu', 'Les Hauts de Clamart': 'attente',
+                 'Jardin Secret': 'adenoncer', 'Panorama': 'adenoncer', 'Retrospective': 'adenoncer', 'Iris': 'adenoncer'}
         if etats != voulu: erreurs.append(f'{nom} : états {etats}')
         if 'pas dans la liste de dénonciation du promoteur' not in txt: erreurs.append(f'{nom} : raison de l\'échec Bouygues absente')
-        if page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1"): erreurs.append(f'{nom} : fiche 4 états déborde en largeur')
+        if page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1"): erreurs.append(f'{nom} : fiche des états déborde en largeur')
         page.evaluate("() => { const t = [...document.querySelectorAll('#eq-fiche-corps div')].find(d => /^Sélections envoyées/i.test(d.innerText)); if (t) t.scrollIntoView(); }")
         page.screenshot(path=str(SORTIE / f'denonciations_quatre_etats_{nom}.png'), full_page=True)
         page.close()
