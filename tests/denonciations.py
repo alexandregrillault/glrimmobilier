@@ -49,6 +49,9 @@ DENONC_C6 = [
     {'plateforme': 'immolead', 'compte': 'care', 'promoteur': 'CARE PROMOTION', 'programme': 'Horizon', 'ville': 'Clamart', 'statut': 'refusee',
      'fait_le': '2026-11-20T10:00:00+00:00', 'suivi_le': '2026-12-03T08:00:00+00:00', 'portee': 'programme',
      'suivi_detail': 'Refusée : demande annulée le 03/12/2026 par le promoteur.'},
+    {'plateforme': 'immolead', 'compte': 'emocom', 'promoteur': 'E-MOCOM', 'programme': 'Villa Gabriella', 'ville': 'Clamart', 'statut': 'acceptee',
+     'fait_le': '2026-11-30T10:00:00+00:00', 'suivi_le': '2026-12-01T08:00:00+00:00', 'portee': 'programme',
+     'suivi_detail': 'En cours de traitement : la demande est dans l\'onglet « En cours de traitement » d\'Immo-Lead.'},
     {'plateforme': 'immolead', 'compte': 'logih', 'promoteur': 'LOGI H', 'programme': 'Canopée', 'ville': 'Clamart', 'statut': 'envoyee',
      'fait_le': '2026-11-21T10:00:00+00:00', 'portee': 'programme',
      'suivi_detail': 'Théophile ROUYER\nUtilisateur\nMes contacts\nRecherche programmes et lots'},
@@ -217,7 +220,7 @@ with sync_playwright() as p:
         txt = page.inner_text('#eq-fiche-corps')
         for attendu in ('Validée le 08/12 · jusqu\'au 08/03', 'Validée : notre demande figure sur la fiche Immo-Lead', 'Autre demande sur ce programme : 02/12/2026 (pour information',
                         'Refusée le 03/12', 'Refusée : demande annulée le 03/12/2026 par le promoteur.', 'En attente depuis le 21/11',
-                        '1 validée · 1 refusée · 1 déjà connu · 3 en attente · 1 sans retour · 3 à dénoncer'):
+                        '1 validée · 1 en cours de traitement · 1 refusée · 1 déjà connu · 3 en attente · 1 sans retour · 3 à dénoncer', 'En cours de traitement depuis le 01/12', 'En cours de traitement : la demande est dans l\'onglet'):
             if attendu not in txt: erreurs.append(f'{nom} : fiche c6 sans « {attendu} »')
         for interdit in ('Théophile ROUYER', 'Le promoteur connaissait déjà ce client : commission non garantie.\nRefus', 'pris en charge'):
             if interdit in txt: erreurs.append(f'{nom} : fiche c6 affiche « {interdit} »')

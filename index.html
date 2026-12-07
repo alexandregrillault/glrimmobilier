@@ -11270,7 +11270,7 @@ function _denoncRaison(detail) {
 //   validee = le promoteur a dit oui · refusee = il a dit non · connu = il connaissait déjà le client
 //   attente = envoyée chez un promoteur dont on lit la réponse · sansretour = promoteur qui ne répond jamais
 //   adenoncer = rien n'est parti (échec du robot, à faire à la main, contact créé, paternité finie)
-const DENONC_COUL = { validee: 'var(--success)', refusee: 'var(--danger)', connu: 'var(--danger)', attente: '#2F6FB0', sansretour: '#5E7A88', adenoncer: 'var(--warning)' };
+const DENONC_COUL = { validee: 'var(--success)', encours: '#2F6FB0', refusee: 'var(--danger)', connu: 'var(--danger)', attente: '#2F6FB0', sansretour: '#5E7A88', adenoncer: 'var(--warning)' };
 // Promoteurs dont l'intranet n'affiche aucune réponse (tour des intranets du 07/12/2026). En attendant
 // la case « réponse lue » par compte (denonciation_comptes), proposée à Alex et pas encore créée.
 const DENONC_SANS_RETOUR = ['iselection', 'pichet', 'pirphi', 'greencity', 'lppromotion', 'inovefa', 'mydbi', 'saintagne', 'concilio'];
@@ -11279,7 +11279,7 @@ const DENONC_SANS_RETOUR = ['iselection', 'pichet', 'pirphi', 'greencity', 'lppr
 // en-tête de mail) n'est jamais affiché.
 function _denoncPhrases(d) {
   const lignes = String((d && d.suivi_detail) || '').split(/\n+/).map(s => s.trim()).filter(Boolean);
-  const ok = /^(Validée|Refusée|Annulée|En attente|Non retrouvée|Inscrite)\b/i;
+  const ok = /^(Validée|Refusée|Annulée|En attente|En cours de traitement|Non retrouvée|Inscrite)\b/i;
   return {
     phrase: lignes.length && ok.test(lignes[0]) ? lignes[0] : '',
     autre: lignes.find(s => /^Autre demande sur ce programme/i.test(s)) || ''
@@ -11300,6 +11300,10 @@ function denoncEtat(d) {
     if (d.paternite_fin && new Date(d.paternite_fin + 'T23:59:59') < new Date())
       return ['À dénoncer · paternité finie le ' + jj(d.paternite_fin), DENONC_COUL.adenoncer,
         'Le promoteur accordait la paternité jusqu\'au ' + jj(d.paternite_fin) + '. Dénonce à nouveau à la main.', 'adenoncer'];
+    // Immo-Lead, onglet « En cours de traitement » (décision d'Alex du 07/12/2026, cas 2) : le robot écrit
+    // « En cours de traitement : … » en tête du suivi ; le vendeur lit ce mot-là, pas « Validée ».
+    if (/^En cours de traitement\b/i.test(phrase))
+      return ['En cours de traitement depuis le ' + jj(d.suivi_le || d.fait_le), DENONC_COUL.encours, phrase + plus, 'encours'];
     if (d.statut === 'acceptee')
       return ['Validée le ' + jj(d.suivi_le || d.fait_le) + (d.paternite_fin ? ' · jusqu\'au ' + jj(d.paternite_fin) : ''), DENONC_COUL.validee,
         (phrase || 'Validée par ' + promo + (d.suivi_le ? ' le ' + jj(d.suivi_le) : '') + jusqua + '.') + plus, 'validee'];
@@ -11524,6 +11528,7 @@ function eqFicheDenonciationsHtml(l) {
   const pl = (k, un, plusieurs) => n(k) ? n(k) + ' ' + (n(k) > 1 ? plusieurs : un) : '';
   const resume = [
     pl('validee', 'validée', 'validées'),
+    pl('encours', 'en cours de traitement', 'en cours de traitement'),
     pl('refusee', 'refusée', 'refusées'),
     pl('connu', 'déjà connu', 'déjà connus'),
     pl('attente', 'en attente', 'en attente'),
