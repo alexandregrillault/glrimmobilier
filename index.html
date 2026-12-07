@@ -11301,7 +11301,7 @@ function denoncEtat(d) {
       return ['À dénoncer · paternité finie le ' + jj(d.paternite_fin), DENONC_COUL.adenoncer,
         'Le promoteur accordait la paternité jusqu\'au ' + jj(d.paternite_fin) + '. Dénonce à nouveau à la main.', 'adenoncer'];
     if (d.statut === 'acceptee')
-      return ['Validée le ' + jj(d.suivi_le || d.fait_le), DENONC_COUL.validee,
+      return ['Validée le ' + jj(d.suivi_le || d.fait_le) + (d.paternite_fin ? ' · jusqu\'au ' + jj(d.paternite_fin) : ''), DENONC_COUL.validee,
         (phrase || 'Validée par ' + promo + (d.suivi_le ? ' le ' + jj(d.suivi_le) : '') + jusqua + '.') + plus, 'validee'];
     if (DENONC_SANS_RETOUR.includes(d.plateforme))
       return ['Envoyée le ' + jj(d.fait_le) + ', sans retour du promoteur', DENONC_COUL.sansretour,

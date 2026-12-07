@@ -44,7 +44,7 @@ DENONC_C6 = [
      'fait_le': '2026-11-14T10:00:00+00:00', 'preuve_niveau': 'contact', 'portee': 'client', 'detail': 'Envoyé et retrouvé dans la liste de la plateforme'},
     # Immo-Lead (robot du 08/12/2026) : phrase de suivi affichable, « Autre demande » pour information
     {'plateforme': 'immolead', 'compte': 'wemo', 'promoteur': 'WEMO', 'programme': 'Belvédère', 'ville': 'Clamart', 'statut': 'acceptee',
-     'fait_le': '2026-11-20T10:00:00+00:00', 'suivi_le': '2026-12-08T08:00:00+00:00', 'portee': 'programme',
+     'fait_le': '2026-11-20T10:00:00+00:00', 'suivi_le': '2026-12-08T08:00:00+00:00', 'portee': 'programme', 'paternite_fin': '2027-03-08',
      'suivi_detail': 'Validée : notre demande figure sur la fiche Immo-Lead du client, sans sens interdit.\nAutre demande sur ce programme : 02/12/2026'},
     {'plateforme': 'immolead', 'compte': 'care', 'promoteur': 'CARE PROMOTION', 'programme': 'Horizon', 'ville': 'Clamart', 'statut': 'refusee',
      'fait_le': '2026-11-20T10:00:00+00:00', 'suivi_le': '2026-12-03T08:00:00+00:00', 'portee': 'programme',
@@ -215,7 +215,7 @@ with sync_playwright() as p:
         page.evaluate("eqOuvrirFiche('c6')")
         page.wait_for_function("(document.getElementById('eq-fiche-corps')||{innerText:''}).innerText.includes('sans retour du promoteur')", timeout=5000)
         txt = page.inner_text('#eq-fiche-corps')
-        for attendu in ('Validée le 08/12', 'Validée : notre demande figure sur la fiche Immo-Lead', 'Autre demande sur ce programme : 02/12/2026 (pour information',
+        for attendu in ('Validée le 08/12 · jusqu\'au 08/03', 'Validée : notre demande figure sur la fiche Immo-Lead', 'Autre demande sur ce programme : 02/12/2026 (pour information',
                         'Refusée le 03/12', 'Refusée : demande annulée le 03/12/2026 par le promoteur.', 'En attente depuis le 21/11',
                         '1 validée · 1 refusée · 1 déjà connu · 3 en attente · 1 sans retour · 3 à dénoncer'):
             if attendu not in txt: erreurs.append(f'{nom} : fiche c6 sans « {attendu} »')
