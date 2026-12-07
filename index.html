@@ -7464,7 +7464,7 @@ function eqExportCSV() {
   const fmtD = (d) => { if (!d) return ''; const dt = new Date(d); return isNaN(dt) ? '' : dt.toLocaleDateString('fr-FR'); };
   const val = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
   const LBL = {
-    etage_rdj: { peu_importe: 'Peu importe', etage: 'Étage uniquement', rdj: 'RDJ uniquement' },
+    etage_rdj: { peu_importe: 'Peu importe', etage: 'Étage uniquement', dernier: 'Dernier étage', rdj: 'RDJ uniquement' },
     ouinon: { oui: 'Oui', non: 'Non', peu_importe: 'Peu importe' },
     ptz: { avec: 'Avec PTZ', sans: 'Sans PTZ', a_verifier: 'À vérifier' },
     tva: { oui: 'Éligible', non: 'Non éligible', a_verifier: 'À vérifier' },
@@ -9643,7 +9643,7 @@ function eqCriteresChips(l) {
   if (l.budget) push('' + esc(l.budget) + ({ avec: ' (avec PTZ)', sans: ' (sans PTZ)', a_verifier: ' (PTZ à vérifier)' }[q.ptz] || ''), flexible('importance_budget'));
   else if (q.ptz) push('' + ({ avec: 'Avec PTZ', sans: 'Sans PTZ', a_verifier: 'PTZ à vérifier' }[q.ptz]));
   if (q.surface_min) push('≥ ' + esc(q.surface_min) + ' m²', flexible('importance_surface'));
-  if (q.etage_rdj) push('' + ({ peu_importe: 'Étage/RDJ : peu importe', etage: 'Étage uniquement', rdj: 'RDJ uniquement' }[q.etage_rdj] || esc(q.etage_rdj)), flexible('importance_etage'));
+  if (q.etage_rdj) push('' + ({ peu_importe: 'Étage/RDJ : peu importe', etage: 'Étage uniquement', dernier: 'Dernier étage', rdj: 'RDJ uniquement' }[q.etage_rdj] || esc(q.etage_rdj)), flexible('importance_etage'));
   if (q.parking) push('Parking : ' + ({ oui: 'oui', non: 'non', peu_importe: 'peu importe' }[q.parking] || esc(q.parking)), flexible('importance_parking'));
   if (q.terrasse) push('Terrasse : ' + ({ oui: 'oui', non: 'non', peu_importe: 'peu importe' }[q.terrasse]) + (q.terrasse === 'oui' && q.terrasse_m2_min ? ' (≥ ' + esc(q.terrasse_m2_min) + ' m²)' : ''), flexible('importance_terrasse'));
   if (q.balcon) push('Balcon : ' + ({ oui: 'oui', non: 'non', peu_importe: 'peu importe' }[q.balcon]) + (q.balcon === 'oui' && q.balcon_m2_min ? ' (≥ ' + esc(q.balcon_m2_min) + ' m²)' : ''), flexible('importance_balcon'));
@@ -10907,7 +10907,7 @@ ${(() => {
           </div>
         </div>` : ''))}
       ${carte(titreQ('Surface minimum (m²)') + inputQ('surface_min', q.surface_min, 'Ex : 60') + importanceQ('importance_surface'))}
-      ${carte(titreQ('Étage ou rez-de-jardin ?') + `<div style="display:flex;gap:6px;flex-wrap:wrap">${btns('etage_rdj', [['peu_importe','Peu importe'],['etage','Étage uniquement'],['rdj','RDJ uniquement']], q.etage_rdj)}</div>` + importanceQ('importance_etage'))}
+      ${carte(titreQ('Étage ou rez-de-jardin ?') + `<div style="display:flex;gap:6px;flex-wrap:wrap">${btns('etage_rdj', [['peu_importe','Peu importe'],['etage','Étage uniquement'],['dernier','Dernier étage'],['rdj','RDJ uniquement']], q.etage_rdj)}</div>` + importanceQ('importance_etage'))}
       ${carte(titreQ('Parking ?') + `<div style="display:flex;gap:6px;flex-wrap:wrap">${btns('parking', [['oui','Oui'],['non','Non'],['peu_importe','Peu importe']], q.parking)}</div>` + importanceQ('importance_parking'))}
       ${carte(titreQ('Terrasse ?') + `<div style="display:flex;gap:6px;flex-wrap:wrap">${btns('terrasse', [['oui','Oui'],['non','Non'],['peu_importe','Peu importe']], q.terrasse)}</div>` + (q.terrasse === 'oui' ? `<div style="margin-top:7px">${inputQ('terrasse_m2_min', q.terrasse_m2_min, 'm² minimum de terrasse (ex : 10)')}</div>` : '') + importanceQ('importance_terrasse'))}
       ${carte(titreQ('Balcon ?') + `<div style="display:flex;gap:6px;flex-wrap:wrap">${btns('balcon', [['oui','Oui'],['non','Non'],['peu_importe','Peu importe']], q.balcon)}</div>` + (q.balcon === 'oui' ? `<div style="margin-top:7px">${inputQ('balcon_m2_min', q.balcon_m2_min, 'm² minimum de balcon (ex : 5)')}</div>` : '') + importanceQ('importance_balcon'))}
