@@ -7385,14 +7385,42 @@ async function eqSelVendeur(sel){
   const choix = sel && sel.value;
   if (sel) sel.value = '';
   if (!choix || !_eqSelected.size) return;
+  const bilan = await _eqReattribuer([..._eqSelected], choix === '__aucun' ? null : choix);
+  if (!bilan) return;
+  // Seuls les échecs restent cochés, pour pouvoir réessayer
+  _eqSelected.clear();
+  bilan.echecs.forEach(id => _eqSelected.add(id));
+  renderEquipeLeadsTable();
+  if (typeof renderEqNotifs === 'function') renderEqNotifs();
+  if (typeof eqMajVue === 'function') await eqMajVue(true);
+  return bilan;
+}
+
+// Même réattribution depuis « Mes activités » (demandé par Alex le 08/12/2026) :
+// les lignes cochées (premier appel, rappel, relance…) partent chez le vendeur choisi,
+// qui les retrouve en « Premier appel » dans ses activités.
+async function eqActVendeur(sel){
+  const choix = sel && sel.value;
+  if (sel) sel.value = '';
+  if (!choix || !_eqActSel.size) return;
+  const bilan = await _eqReattribuer([..._eqActSel], choix === '__aucun' ? null : choix);
+  if (!bilan) return;
+  _eqActSel.clear();
+  bilan.echecs.forEach(id => _eqActSel.add(id));
+  if (typeof renderEqNotifs === 'function') renderEqNotifs();
+  if (typeof eqMajVue === 'function') await eqMajVue(true);
+  return bilan;
+}
+
+// Le transfert lui-même, commun aux deux listes. Renvoie le bilan, ou rien si annulé.
+async function _eqReattribuer(ids, nouveau){
+  if (!ids.length) return null;
   if (typeof estGerant === 'function' && !estGerant()){
     if (typeof toast === 'function') toast('⚠ La réattribution est réservée aux gérants', 'var(--warning)');
-    return;
+    return null;
   }
-  const nouveau = choix === '__aucun' ? null : choix;
-  const ids = [..._eqSelected];
   const n = ids.length;
-  if (!confirm('Transférer ' + n + ' client' + (n > 1 ? 's' : '') + (nouveau ? ' à ' + nouveau : ' vers « aucun vendeur »') + ' ?\n\nLa paternité change et le transfert est tracé dans l\'historique de chaque fiche.')) return;
+  if (!confirm('Transférer ' + n + ' client' + (n > 1 ? 's' : '') + (nouveau ? ' à ' + nouveau : ' vers « aucun vendeur »') + ' ?\n\nLa paternité change et le transfert est tracé dans l\'historique de chaque fiche.')) return null;
   const h = { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SB_BEARER, 'Content-Type': 'application/json' };
   const nomDe = (id, f) => { const l = f || (_eqLeads || []).find(x => x.id === id); return (l && (nomComplet(l) || l.email)) || 'client'; };
   _eqBulkEnCours = true;
@@ -7438,9 +7466,6 @@ async function eqSelVendeur(sel){
     }
   } finally { _eqBulkEnCours = false; }
 
-  // 3. Seuls les échecs restent cochés, pour pouvoir réessayer
-  _eqSelected.clear();
-  bilan.echecs.forEach(id => _eqSelected.add(id));
   const qui = nouveau ? nouveau : 'aucun vendeur';
   const lignes = [];
   if (bilan.faits.length) lignes.push(bilan.faits.length + ' transféré' + (bilan.faits.length > 1 ? 's' : '') + ' à ' + qui);
@@ -7451,9 +7476,6 @@ async function eqSelVendeur(sel){
   } else if (typeof toast === 'function') {
     toast('✓ ' + lignes.join(' · '), 'var(--success)');
   }
-  renderEquipeLeadsTable();
-  if (typeof renderEqNotifs === 'function') renderEqNotifs();
-  if (typeof eqMajVue === 'function') await eqMajVue(true);
   return bilan;
 }
 
@@ -13078,6 +13100,18 @@ function eqActCocher(id, coche){
   renderEqNotifs();
 }
 function eqActToutDeselectionner(){ _eqActSel.clear(); renderEqNotifs(); }
+// Liste « Réattribuer à… » de la barre des activités cochées : gérants seulement
+function _eqActSelVendeurHtml(){
+  if (typeof estGerant === 'function' && !estGerant()) return '';
+  const prenoms = (typeof vendeursActifs === 'function' ? vendeursActifs() : []).map(v => v.prenom).filter(Boolean);
+  if (!prenoms.length) return '';
+  const e = _vEsc;
+  return `<select onchange="eqActVendeur(this)" title="Transférer la paternité des clients cochés" style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 10px;color:var(--text);font-family:var(--font-body);font-size:12px;cursor:pointer">
+      <option value="">Réattribuer à…</option>
+      ${prenoms.map(x => `<option value="${e(x)}">${e(x)}</option>`).join('')}
+      <option value="__aucun">— Aucun (libre) —</option>
+    </select>`;
+}
 
 // Tous les leads qui produisent une ligne d'activité cochable : un rappel
 // programmé, un premier appel jamais fait et non retiré de la liste, ou une
@@ -13926,6 +13960,7 @@ function renderEqNotifs() {
         ${bAct('sansreponse', 'Sans réponse')}
         ${bAct('nonqualifie', 'Non qualifié')}
         ${bAct('retirer', 'Retirer de la liste', 'var(--danger)')}
+        ${_eqActSelVendeurHtml()}
       </div>`
     : '';
 
