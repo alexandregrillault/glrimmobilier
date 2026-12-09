@@ -13757,12 +13757,16 @@ function renderEqNotifs() {
       const recu = l.recu_le || l.date_lead;
       const recuJour = recu ? String(new Date(recu).toISOString()).slice(0, 10) : jour;
       const boutonsNew = btnFiche(l.id) + btnActions(l.id);
+      // Lead arrivé chez lui bien après sa réception (envoyé ou pris dans le pool, 09/12/2026) :
+      // on dit quand il est arrivé, pas seulement la vieille date de réception
+      const arrive = (l.vendeur_depuis && recu && new Date(l.vendeur_depuis) - new Date(recu) > 2 * 86400000) ? l.vendeur_depuis : null;
+      const depuisTxt = arrive ? 'Lead reçu le ' + fmtJ(recu) + ', arrivé chez toi le ' + fmtJ(arrive) : null;
       if (_eqLeadFlags(l).alerte48) {
-        retard.push({ t: recu ? new Date(recu).getTime() : 0, g: 'premier', d: recuJour, html: item('alerte', 'Premier appel — ' + esc(nomComplet(l) || '—') + eqReperesLead(l),
-          'Lead reçu le ' + fmtJ(recu) + ', toujours sans premier appel (+ de 48 h)', boutonsNew, 'var(--danger)', l.id) });
+        retard.push({ t: recu ? new Date(recu).getTime() : 0, g: 'premier', d: arrive ? String(arrive).slice(0, 10) : recuJour, html: item('alerte', 'Premier appel — ' + esc(nomComplet(l) || '—') + eqReperesLead(l),
+          (depuisTxt || 'Lead reçu le ' + fmtJ(recu)) + ', toujours sans premier appel (+ de 48 h)', boutonsNew, 'var(--danger)', l.id) });
       } else {
         aujourdhui.push({ t: recu ? new Date(recu).getTime() : 0, g: 'premier', d: jour, html: item('rappel', 'Premier appel — ' + esc(nomComplet(l) || '—') + eqReperesLead(l),
-          'Nouveau lead reçu le ' + fmtJ(recu) + ' — à appeler dans les 48 h', boutonsNew, 'var(--accent)', l.id) });
+          (depuisTxt || 'Nouveau lead reçu le ' + fmtJ(recu)) + ' — à appeler dans les 48 h', boutonsNew, 'var(--accent)', l.id) });
       }
     } else if (eqEssaiAFaire(l)) {
       // Pas encore trois jours d'essai : le lead reste à appeler
