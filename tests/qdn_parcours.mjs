@@ -24,7 +24,7 @@ ok(!/https?:/.test(m.text), "aucune adresse écrite dans le texte");
 ok(m.text.length <= 640, "640 caractères au plus (limite d'Instagram pour un message à bouton) : " + m.text.length);
 ok(m.boutons.length === 1 && m.boutons[0].title === "Voir le planning" && m.boutons[0].url === LIEN_PLANNING, "un bouton « Voir le planning »");
 ok(m.boutons.every((b) => b.title.length <= 20), "bouton de 20 caractères au plus");
-ok(LIEN_PLANNING === "https://www.glrimmobilier.com/rdv/?v=theophile&f=appel", "le bouton ouvre le planning de Théophile, sur l'appel");
+ok(LIEN_PLANNING === "https://www.glrimmobilier.com/rdv/?v=theophile&f=appel&src=insta", "le bouton ouvre le planning de Théophile, sur l'appel, marqué Instagram");
 ok(new TextEncoder().encode(enTexte(m)).length <= 1000 && enTexte(m).endsWith("Voir le planning : " + LIEN_PLANNING), "repli en texte : adresse écrite, 1000 octets au plus");
 
 let r = demarrerDepuisCommentaire("camille_93");

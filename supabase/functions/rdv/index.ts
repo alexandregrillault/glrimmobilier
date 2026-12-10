@@ -270,7 +270,13 @@ async function contactDuLien(lien: any) {
 // compétition ouverte ou client en veille → le rendez-vous vaut première action,
 // il est à lui ; client suivi → la demande est notée chez son vendeur, avec un
 // rappel du jour, et aucun créneau n'est pris sur le lien.
-async function ficheDuVisiteur(v: { nom: string; email: string; telephone: string; projet: string; vendeur: string }): Promise<{ id: string; suiviPar: string | null; creee?: boolean } | null> {
+// D'où vient le visiteur du lien public (?src= de l'adresse, transmis par la page).
+// « insta » = bouton « Voir le planning » du robot Instagram de Quoi de neuf (demande
+// d'Alex du 10/12/2026 : compter les leads venus d'Instagram). Valeur inconnue : ignorée.
+const ORIGINES: Record<string, string> = { insta: 'Quoi de neuf Instagram' };
+const origineDe = (v: unknown): string => ORIGINES[String(v || '').trim().toLowerCase()] || '';
+
+async function ficheDuVisiteur(v: { nom: string; email: string; telephone: string; projet: string; vendeur: string; origine?: string }): Promise<{ id: string; suiviPar: string | null; creee?: boolean } | null> {
   const nowIso = new Date().toISOString();
   const today = nowIso.slice(0, 10);
   const tel = formatPhone(v.telephone);
@@ -288,7 +294,8 @@ async function ficheDuVisiteur(v: { nom: string; email: string; telephone: strin
     if (data?.length) existing = data[0];
   }
 
-  const note = `[${today}] A pris rendez-vous depuis le lien de ${v.vendeur}` +
+  const venu = v.origine ? ` (venu de ${v.origine})` : '';
+  const note = `[${today}] A pris rendez-vous depuis le lien de ${v.vendeur}${venu}` +
     (v.projet ? ` — « ${v.projet} »` : '');
 
   if (existing) {
@@ -304,7 +311,7 @@ async function ficheDuVisiteur(v: { nom: string; email: string; telephone: strin
 
     let statut = 'erreur';
     try {
-      const { data, error } = await supabase.rpc('paternite_recevoir', { p_contact: existing.id, p_vendeur: v.vendeur, p_source: 'Lien rendez-vous' });
+      const { data, error } = await supabase.rpc('paternite_recevoir', { p_contact: existing.id, p_vendeur: v.vendeur, p_source: v.origine || 'Lien rendez-vous' });
       if (!error && data && data.statut) statut = String(data.statut);
     } catch (_) { statut = 'erreur'; }
 
@@ -312,7 +319,7 @@ async function ficheDuVisiteur(v: { nom: string; email: string; telephone: strin
       // Client suivi par un collègue : il reste chez lui, qui est prévenu et le rappelle
       const { data: c } = await supabase.from('contacts').select('notes, rappel_le, vendeur').eq('id', existing.id).maybeSingle();
       const proprio = (c && c.vendeur) || existing.vendeur || null;
-      const noteS = `[${today}] A demandé un rendez-vous depuis le lien de ${v.vendeur}` + (v.projet ? ` — « ${v.projet} »` : '') +
+      const noteS = `[${today}] A demandé un rendez-vous depuis le lien de ${v.vendeur}${venu}` + (v.projet ? ` — « ${v.projet} »` : '') +
         (proprio ? ` — client suivi par ${proprio}, qui le rappelle` : '');
       const majS: Record<string, unknown> = { notes: (c && c.notes) ? c.notes + '\n' + noteS : noteS };
       if (!(c && c.rappel_le) || String(c.rappel_le) > today) {
@@ -352,7 +359,7 @@ async function ficheDuVisiteur(v: { nom: string; email: string; telephone: strin
     telephone: tel || null,
     message: v.projet || null,
     statut: 'Nouveau',
-    source: 'Lien rendez-vous',
+    source: v.origine || 'Lien rendez-vous',
     vendeur: v.vendeur,
     date_lead: today,
     recu_le: nowIso,
@@ -475,7 +482,8 @@ Deno.serve(async (req: Request) => {
       if (!RE_EMAIL.test(email)) return json({ ok: false, error: 'email_invalide' }, 422);
       if (!normPhone(telephone)) return json({ ok: false, error: 'telephone_invalide' }, 422);
 
-      const fiche = await ficheDuVisiteur({ nom, email, telephone, projet, vendeur });
+      const origine = origineDe(body.src);
+      const fiche = await ficheDuVisiteur({ nom, email, telephone, projet, vendeur, origine });
       if (!fiche) return json({ ok: false, error: 'fiche_impossible' }, 500);
       if (fiche.suiviPar) {
         // Client déjà suivi par un collègue : aucun créneau pris ici, son conseiller
@@ -492,7 +500,7 @@ Deno.serve(async (req: Request) => {
         // fiche_creee : la fiche est née de ce lien (11/11/2026). Sinon le visiteur a été
         // rattaché à une fiche existante par l'e-mail ou le téléphone tapés, sans preuve
         // que ce soit lui : la page budget/ ne lui est alors ni proposée ni ouverte.
-        contexte: { projet, depuis: 'lien public de ' + vendeur, nom, fiche_creee: !!fiche.creee }
+        contexte: { projet, depuis: 'lien public de ' + vendeur, nom, fiche_creee: !!fiche.creee, ...(origine ? { venu_de: origine } : {}) }
       });
       if (errLien) return json({ ok: false, error: 'lien_impossible' }, 500);
 

@@ -18,7 +18,9 @@ export type Resultat = { conv: Conversation | null; messages: Message[] };
 
 // Planning public de Théophile (leads Quoi de neuf chez Théophile, décision d'Alex du 03/11/2026),
 // ouvert sur l'appel de 10 minutes (la page lit f=appel ; la personne peut encore choisir la visio).
-export const LIEN_PLANNING = "https://www.glrimmobilier.com/rdv/?v=theophile&f=appel";
+// src=insta (10/12/2026) : la page le transmet à la fonction rdv, qui crée la fiche avec la
+// source « Quoi de neuf Instagram » ; sans lui, rien ne distinguait ces leads des autres.
+export const LIEN_PLANNING = "https://www.glrimmobilier.com/rdv/?v=theophile&f=appel&src=insta";
 
 // Texte validé par Alex le 24/11/2026 (« Ok », puis « rajoute dans le texte, le média de GLR Immobilier » ; la personne parle à Quoi de neuf, pas à GLR Immobilier :
 // « tu veux les plans, si ton projet est sérieux, réserve un créneau »). Bouton du 23/11/2026

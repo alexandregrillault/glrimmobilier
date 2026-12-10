@@ -688,7 +688,9 @@
         nom: nom, telephone: tel, email: mail,
         projet: val("f-projet"),
         creneau: val("f-dispo"),
-        societe: val("f-societe")
+        societe: val("f-societe"),
+        // D'où vient le visiteur (?src=insta : bouton du robot Instagram, 10/12/2026)
+        src: (params.get("src") || "").slice(0, 20)
       }).then(function(res){
         var corps = res.corps || {};
         if (corps.ok){
