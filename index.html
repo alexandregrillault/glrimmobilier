@@ -15159,7 +15159,10 @@ async function _selEcranMiseAJour(token, biens, ajoutes, retires) {
   const corpsEl = document.getElementById('eq-sel-corps');
   if (!corpsEl) return;
   const lien = SEL_FN_URL + token;
-  const dest = (_selNomPropre(nomPrenomContact(l).prenom) || 'à vous');
+  // Même appellation que la page (« Monsieur Gabrien » si elle est choisie), pas
+  // toujours le prénom (constat d'Alex du 14/12/2026 sur la sélection de Louis).
+  const adr = _selAdresseValeurs();
+  const dest = (adr.client_mode_adresse ? adr.destinataire : _selNomPropre(nomPrenomContact(l).prenom)) || 'à vous';
   const quoi = [ajoutes ? ajoutes + ' bien' + (ajoutes > 1 ? 's' : '') + ' ajouté' + (ajoutes > 1 ? 's' : '') : '',
                 retires > 0 ? retires + ' retiré' + (retires > 1 ? 's' : '') : ''].filter(Boolean).join(' et ');
   const sujet = 'Votre sélection GLR Immobilier vient d\'être mise à jour';
