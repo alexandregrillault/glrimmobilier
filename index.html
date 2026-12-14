@@ -9452,6 +9452,24 @@ async function eqExpliqueDepart(id) {
   zone.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
+// Client revenu (demande d'Alex du 14/12/2026) : la date de demande des listes reste
+// celle de la première demande ; si le client a refait une demande un autre jour
+// (entrée recu_par ou recu_le, posés seulement par une nouvelle demande), on ajoute
+// « Revenu le … » et, à partir de la 3e, le rang de la demande.
+function demandeRetourHtml(l) {
+  const jour = (d) => { const t = new Date(d); return isNaN(t) ? '' : t.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }); };
+  const premier = l.date_lead ? String(l.date_lead).slice(0, 10) : (l.recu_le ? jour(l.recu_le) : '');
+  if (!premier) return '';
+  const jours = new Set();
+  (Array.isArray(l.recu_par) ? l.recu_par : []).forEach(r => { const j = r && r.le ? jour(r.le) : ''; if (j) jours.add(j); });
+  if (l.recu_le) { const j = jour(l.recu_le); if (j) jours.add(j); }
+  const apres = [...jours].filter(j => j > premier).sort();
+  if (!apres.length) return '';
+  const fr = (j) => j.split('-').reverse().join('/');
+  const rang = apres.length + 1;
+  const titre = 'Demandes : ' + [premier, ...apres].map(fr).join(', ');
+  return '<br><span title="' + titre + '" style="font-size:11px;font-weight:700;color:var(--accent2);white-space:nowrap">Revenu le ' + fr(apres[apres.length - 1]) + (rang >= 3 ? ' · ' + rang + 'e demande' : '') + '</span>';
+}
 function renderEquipeLeadsTable() {
   // Les fiches présentes seulement pour un rappel conservé ne sont ni dans le
   // tableau ni dans les compteurs : ici, _eqLeads = ses leads à lui.
@@ -9610,7 +9628,7 @@ function renderEquipeLeadsTable() {
         <td style="font-size:12px" onclick="event.stopPropagation()">${l.email?esc(l.email)+' '+copyBtn(l.email,'Email')+'<br>':''}${l.telephone?esc(telFmt(l.telephone))+' '+copyBtn(telFmt(l.telephone),'Téléphone'):''}</td>
         <td>${villesHtml(l.lieu)}</td>
         <td>${typoHtml(l.typologie)}</td>
-        <td>${fmtD(l.date_lead || l.recu_le)}</td>
+        <td>${fmtD(l.date_lead || l.recu_le)}${demandeRetourHtml(l)}</td>
         <td><button onclick="event.stopPropagation();eqOuvrirFiche('${l.id}')" title="Ouvrir la fiche client" style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:5px 10px;color:var(--text);font-size:12px;cursor:pointer;white-space:nowrap">Fiche</button></td>
       </tr>`; }).join('');
 }
@@ -20443,7 +20461,7 @@ function renderContacts() {
     <td><span style="background:var(--surface2);padding:2px 8px;border-radius:6px;font-size:12px">${_vEsc(c.lieu||'—')}</span></td>
     <td style="color:var(--accent);font-weight:600;font-size:12px">${_vEsc(c.budget||'—')}</td>
     <td style="font-size:12px;color:var(--muted)">${_vEsc(c.reference_annonce||'—')}</td>
-    <td style="font-size:11px;color:var(--muted)">${c.date_lead ? c.date_lead.split(' ')[0] : '—'}</td>
+    <td style="font-size:11px;color:var(--muted)">${c.date_lead ? c.date_lead.split(' ')[0] : '—'}${demandeRetourHtml(c)}</td>
     <td>${paterniteBadge(c)}</td>
     <td>
       <select onchange="updateContactStatut('${c.id}', this.value)" style="background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:4px 8px;color:${statutColors[c.statut]||'var(--text)'};font-size:12px;cursor:pointer;font-family:var(--font-body)">
