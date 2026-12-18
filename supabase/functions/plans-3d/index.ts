@@ -1,5 +1,26 @@
 // Visites 3D des programmes sur les pages ville du site (www.glrimmobilier.com/neuf/<ville>/<programme>/).
 //
+// Version 11, PRÉPARÉE le 18/12/2026, NON DÉPLOYÉE (attend « déploie » d'Alex) ; dépend de
+// 20261218_contacts_accord_promoteurs.sql (colonne contacts.accord_promoteurs), à appliquer avant.
+// Dénonciation automatique des visiteurs du formulaire (Alex, 18/12/2026 : « Quand un client il fait une
+// demande sur une ville, tout de suite ça va le dénoncer sur les programmes, une fois qu'il a rentré ses
+// informations », « dans tous les programmes de la ville. Le nom de famille il est obligatoire »,
+// « quand le numéro de téléphone il fait 06 00000, tu sais que c'est pas un bon numéro », « l'accord du
+// visiteur, tu rajoutes une petite case en dessous ») :
+//   - « inscrire » accepte « nom » (nom de famille) et « accord_promoteurs » (case cochée = true). Dès que la
+//     page envoie la clé « nom », elle doit être remplie (422 « champs_manquants ») ; sans la clé (ancienne
+//     page encore en cache), comportement de la v10 ;
+//   - téléphone : numéro français à 10 chiffres (01 à 09) seulement ; refus d'un même chiffre répété
+//     (06 00 00 00 00), d'une suite (06 12 34 56 78, 06 98 76 54 32) ou d'une paire répétée (06 12 12 12 12)
+//     → 422 « telephone_invalide », aucune fiche créée ;
+//   - fiche nouvelle : prénom, nom de famille et nom complet dans leurs champs ; accord_promoteurs = true si la
+//     case est cochée, false sinon (la file des dénonciations écarte les fiches à false) ;
+//   - fiche existante : nom de famille complété s'il est vide (jamais d'écrasement) ; avec l'accord, la ville du
+//     programme est ajoutée à « lieu » si elle n'y est pas (rien n'est retiré) et accord_promoteurs passe à
+//     true ; sans l'accord, « lieu » et accord_promoteurs ne bougent pas ;
+//   - la note dit si l'accord de transmission aux promoteurs a été donné.
+// Version 10 en ligne : anciennes/index_v10.ts.
+//
 // Version 10, en ligne depuis le 30/11/2026 (« Déploie et pousse » d'Alex) ; dépend de
 // 20261130_plans_3d_selection.sql (fonction neuf_3d_selection, appliquée juste avant).
 // « Ma sélection » (Alex, 30/11/2026 : « Le but, ça va être que le client […] puisse sélectionner les
@@ -192,12 +213,48 @@ function formatTel(p: string): string {
   return "+33 " + n.slice(1).replace(/(\d)(\d{2})(\d{2})(\d{2})(\d{2})/, "$1 $2 $3 $4 $5");
 }
 
+// v11 : numéro français à 10 chiffres (01 à 09), sans faux numéro évident. Les 8 chiffres qui suivent
+// l'indicatif (06, 01…) ne doivent être ni un seul chiffre répété (06 00 00 00 00), ni une suite qui monte ou
+// descend (06 12 34 56 78, 06 98 76 54 32), ni une paire répétée (06 12 12 12 12, 06 06 06 06 06).
+function telValide(n: string | null): boolean {
+  if (!n || !/^0[1-9]\d{8}$/.test(n)) return false;
+  const fin = n.slice(2);
+  if (/^(\d)\1{7}$/.test(fin)) return false;
+  if (/^(\d\d)\1{3}$/.test(fin)) return false;
+  let monte = true, descend = true;
+  for (let i = 1; i < fin.length; i++) {
+    const ecart = (Number(fin[i]) - Number(fin[i - 1]) + 10) % 10;
+    if (ecart !== 1) monte = false;
+    if (ecart !== 9) descend = false;
+  }
+  return !monte && !descend;
+}
+
+// v11 : même comparaison que la base (ville_norm) : sans accents, sans code postal, tirets et espaces égaux.
+// Accents retirés par leur plage Unicode écrite avec String.fromCharCode (pas de séquence d'échappement
+// unicode dans le source : le déploiement les décode).
+const RE_ACCENTS = new RegExp("[" + String.fromCharCode(0x300) + "-" + String.fromCharCode(0x36f) + "]", "g");
+function villeNorm(v: string): string {
+  return v.replace(/\(.*?\)/g, "").replace(/\d+/g, "").trim().toLowerCase()
+    .normalize("NFD").replace(RE_ACCENTS, "").replace(/[-' ]+/g, " ");
+}
+
+// v11 : ajoute la ville du programme à « lieu » si aucune des villes déjà notées n'est la même ; ne retire rien.
+function lieuAvecVille(lieu: unknown, ville: string): string | null {
+  const actuel = String(lieu ?? "").trim();
+  if (!ville) return null;
+  const cible = villeNorm(ville);
+  if (!cible) return null;
+  if (actuel.split(",").some((v) => villeNorm(v) === cible)) return null;
+  return actuel ? `${actuel}, ${ville}` : ville;
+}
+
 function adresseIp(req: Request): string {
   return req.headers.get("cf-connecting-ip")?.trim() ||
     req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "inconnue";
 }
 
-const CHAMPS_CONTACT = "id, notes, prenom, nom_confirme, statut, vendeur, activites";
+const CHAMPS_CONTACT = "id, notes, prenom, nom, nom_famille, nom_confirme, statut, vendeur, activites, lieu, accord_promoteurs";
 
 async function inscrire(req: Request, cors: Record<string, string>) {
   let body: Record<string, unknown>;
@@ -229,10 +286,17 @@ async function inscrire(req: Request, cors: Record<string, string>) {
   const programme = texte(body.programme, 120);
   const ville = texte(body.ville, 80);
   const telNorm = normTel(telephone);
+  // v11 : la nouvelle page envoie toujours la clé « nom » (nom de famille, obligatoire) ; l'ancienne ne l'envoie
+  // pas et garde le comportement de la v10.
+  const avecNom = Object.prototype.hasOwnProperty.call(body, "nom");
+  const nomFamille = texte(body.nom, 80);
+  const accordPromoteurs = body.accord_promoteurs === true;
 
-  if (!prenom || !telNorm || body.accord !== true || !RE_EMAIL.test(email) || !RE_CLE.test(cle)) {
+  if (!prenom || !telNorm || body.accord !== true || !RE_EMAIL.test(email) || !RE_CLE.test(cle) ||
+      (avecNom && !nomFamille)) {
     return repondre({ error: "champs_manquants" }, 422, cors);
   }
+  if (!telValide(telNorm)) return repondre({ error: "telephone_invalide" }, 422, cors);
 
   const cleService = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const supabase = createClient(Deno.env.get("SUPABASE_URL")!, cleService);
@@ -273,24 +337,37 @@ async function inscrire(req: Request, cors: Record<string, string>) {
       if (!error && Array.isArray(sel)) selTxt = selectionTexte(sel);
     } catch (_) { selTxt = ""; }
   }
+  // v11 : la note garde la trace de l'accord de transmission aux promoteurs (nouvelle page seulement).
+  const accordTxt = avecNom
+    ? (accordPromoteurs ? " Accord de transmission aux promoteurs donné (dénonciation)." :
+      " Accord de transmission aux promoteurs non donné : pas de dénonciation.")
+    : "";
   const trace = `[${aujourdhui}] Formulaire visite 3D du site : ${quoi}. Accord de recontact donné.` +
-    (selTxt ? " " + selTxt : "");
+    accordTxt + (selTxt ? " " + selTxt : "");
 
   let contactId: string | null = null;
   try {
     // Fiche existante (même mail, sinon même téléphone) : on la rattache, jamais de doublon.
     let existant: any = null;
-    const { data: parMail } = await supabase.from("contacts").select(CHAMPS_CONTACT).ilike("email", email).limit(1);
+    // v11 : une lecture en échec arrête tout (502) au lieu d'être prise pour « fiche inconnue ».
+    const { data: parMail, error: errMail } = await supabase.from("contacts").select(CHAMPS_CONTACT).ilike("email", email).limit(1);
+    if (errMail) throw errMail;
     if (parMail?.length) existant = parMail[0];
     if (!existant) {
-      const { data: parTel } = await supabase.from("contacts").select(CHAMPS_CONTACT).eq("telephone_norm", telNorm).limit(1);
+      const { data: parTel, error: errTel } = await supabase.from("contacts").select(CHAMPS_CONTACT).eq("telephone_norm", telNorm).limit(1);
+      if (errTel) throw errTel;
       if (parTel?.length) existant = parTel[0];
     }
 
     if (!existant) {
       const ligne = {
-        nom: prenom, prenom, email, telephone: formatTel(telephone),
+        // v11 : prénom et nom de famille chacun dans son champ, « nom » = nom complet (comme lead-inbound).
+        nom: avecNom ? `${prenom} ${nomFamille}` : prenom, prenom,
+        ...(avecNom ? { nom_famille: nomFamille } : {}),
+        email, telephone: formatTel(telephone),
         lieu: villeProg || null,
+        // v11 : false = pas d'accord, la file des dénonciations l'écarte (ancienne page comprise).
+        accord_promoteurs: accordPromoteurs,
         message: `Demande de visite 3D sur le site : ${quoi}.`,
         date_lead: aujourdhui,
         statut: "Nouveau",
@@ -308,7 +385,8 @@ async function inscrire(req: Request, cors: Record<string, string>) {
       contactId = cr.id;
       if (!cr.cree) {
         // Créée entre-temps par un autre envoi : on la traite comme une fiche existante.
-        const { data: deja } = await supabase.from("contacts").select(CHAMPS_CONTACT).eq("id", cr.id).limit(1);
+        const { data: deja, error: errDeja } = await supabase.from("contacts").select(CHAMPS_CONTACT).eq("id", cr.id).limit(1);
+        if (errDeja) throw errDeja;
         existant = deja?.[0] || null;
       }
     }
@@ -349,6 +427,23 @@ async function inscrire(req: Request, cors: Record<string, string>) {
       }
       maj.notes = (existant.notes ? existant.notes + "\n" : "") + trace + mention;
       if (!existant.nom_confirme && !existant.prenom) maj.prenom = prenom;
+      // v11 : nom de famille complété seulement s'il manque (jamais d'écrasement, ni sur un nom confirmé) ;
+      // « nom » est refait seulement s'il était vide ou réduit au prénom.
+      if (avecNom && !existant.nom_confirme && !String(existant.nom_famille ?? "").trim()) {
+        maj.nom_famille = nomFamille;
+        const prenomFiche = String(existant.prenom ?? "").trim() || prenom;
+        const nomActuel = String(existant.nom ?? "").trim();
+        if (!nomActuel || nomActuel.toLowerCase() === prenomFiche.toLowerCase()) {
+          maj.nom = `${prenomFiche} ${nomFamille}`;
+        }
+      }
+      // v11 : avec l'accord, la ville du programme rejoint « lieu » (la file dénonce sur les villes de « lieu »)
+      // et l'accord est noté ; sans l'accord, rien ne change ici.
+      if (accordPromoteurs) {
+        const lieu = lieuAvecVille(existant.lieu, villeProg);
+        if (lieu) maj.lieu = lieu;
+        if (existant.accord_promoteurs !== true) maj.accord_promoteurs = true;
+      }
       // Une fiche « Perdu » qui revient par le site repasse en « Nouveau » (Alex, 27/11/2026 : « repasse en
       // statut actif »). Aucun autre statut n'est touché.
       if (existant.statut === "Perdu") {
