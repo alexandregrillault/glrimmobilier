@@ -3535,15 +3535,18 @@ async function _startApp(){
     if (typeof renderEquipeLeads === 'function') await renderEquipeLeads();
     renderClassement();
   }
-  await loadContacts();
+  // Démarrage (18/12/2026, « le dashboard se charge très lentement ») : Todo,
+  // tâches, tickets, rendez-vous et parrainage n'ont pas besoin du fichier
+  // contacts ; ils partent avant son chargement (~10 Mo) au lieu d'attendre derrière.
   _visioDemarrer();
   setInterval(function(){ _sbJetonFrais(600000); }, 10 * 60 * 1000);
-  await _ficheDepuisLien();
   grDemarrer();
   tkDemarrer();
   tdDemarrer();
   hbDemarrer();
   parrDemarrer();
+  await loadContacts();
+  await _ficheDepuisLien();
 }
 
 async function handleLogin(){
@@ -9456,8 +9459,11 @@ async function eqExpliqueDepart(id) {
 // celle de la première demande ; si le client a refait une demande un autre jour
 // (entrée recu_par ou recu_le, posés seulement par une nouvelle demande), on ajoute
 // « Revenu le … » et, à partir de la 3e, le rang de la demande.
+// Un seul formateur de dates pour toute la liste (18/12/2026) : toLocaleDateString
+// en recréait un à chaque appel, soit ~0,3 s par affichage des 6 465 contacts.
+const _demandeJourFmt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Paris' });
 function demandeRetourHtml(l) {
-  const jour = (d) => { const t = new Date(d); return isNaN(t) ? '' : t.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }); };
+  const jour = (d) => { const t = new Date(d); return isNaN(t) ? '' : _demandeJourFmt.format(t); };
   const premier = l.date_lead ? String(l.date_lead).slice(0, 10) : (l.recu_le ? jour(l.recu_le) : '');
   if (!premier) return '';
   const jours = new Set();
