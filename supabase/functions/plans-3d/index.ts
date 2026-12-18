@@ -1,6 +1,6 @@
 // Visites 3D des programmes sur les pages ville du site (www.glrimmobilier.com/neuf/<ville>/<programme>/).
 //
-// Version 11, PRÉPARÉE le 18/12/2026, NON DÉPLOYÉE (attend « déploie » d'Alex) ; aucune migration.
+// Version 11, en ligne depuis le 18/12/2026 (« Déploie et pousse » d'Alex) ; aucune migration.
 // Dénonciation automatique des visiteurs du formulaire (Alex, 18/12/2026 : « Quand un client il fait une
 // demande sur une ville, tout de suite ça va le dénoncer sur les programmes, une fois qu'il a rentré ses
 // informations », « dans tous les programmes de la ville. Le nom de famille il est obligatoire »,
