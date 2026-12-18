@@ -1,24 +1,25 @@
 // Visites 3D des programmes sur les pages ville du site (www.glrimmobilier.com/neuf/<ville>/<programme>/).
 //
-// Version 11, PRÉPARÉE le 18/12/2026, NON DÉPLOYÉE (attend « déploie » d'Alex) ; dépend de
-// 20261218_contacts_accord_promoteurs.sql (colonne contacts.accord_promoteurs), à appliquer avant.
+// Version 11, PRÉPARÉE le 18/12/2026, NON DÉPLOYÉE (attend « déploie » d'Alex) ; aucune migration.
 // Dénonciation automatique des visiteurs du formulaire (Alex, 18/12/2026 : « Quand un client il fait une
 // demande sur une ville, tout de suite ça va le dénoncer sur les programmes, une fois qu'il a rentré ses
 // informations », « dans tous les programmes de la ville. Le nom de famille il est obligatoire »,
 // « quand le numéro de téléphone il fait 06 00000, tu sais que c'est pas un bon numéro », « l'accord du
 // visiteur, tu rajoutes une petite case en dessous ») :
-//   - « inscrire » accepte « nom » (nom de famille) et « accord_promoteurs » (case cochée = true). Dès que la
-//     page envoie la clé « nom », elle doit être remplie (422 « champs_manquants ») ; sans la clé (ancienne
-//     page encore en cache), comportement de la v10 ;
+//   - « inscrire » accepte « nom » (nom de famille) et « accord_promoteurs » (case obligatoire). Dès que la
+//     page envoie la clé « nom », le nom doit être rempli et la case cochée (422 « champs_manquants ») ; sans
+//     la clé (ancienne page encore en cache), comportement de la v10, sauf le contrôle du téléphone ;
 //   - téléphone : numéro français à 10 chiffres (01 à 09) seulement ; refus d'un même chiffre répété
 //     (06 00 00 00 00), d'une suite (06 12 34 56 78, 06 98 76 54 32) ou d'une paire répétée (06 12 12 12 12)
 //     → 422 « telephone_invalide », aucune fiche créée ;
-//   - fiche nouvelle : prénom, nom de famille et nom complet dans leurs champs ; accord_promoteurs = true si la
-//     case est cochée, false sinon (la file des dénonciations écarte les fiches à false) ;
-//   - fiche existante : nom de famille complété s'il est vide (jamais d'écrasement) ; avec l'accord, la ville du
-//     programme est ajoutée à « lieu » si elle n'y est pas (rien n'est retiré) et accord_promoteurs passe à
-//     true ; sans l'accord, « lieu » et accord_promoteurs ne bougent pas ;
-//   - la note dit si l'accord de transmission aux promoteurs a été donné.
+//   - fiche nouvelle : prénom, nom de famille (nom_famille, exigé par la file des dénonciations) et nom
+//     complet dans leurs champs ; « lieu » = ville du programme ;
+//   - fiche existante (nouvelle page) : nom de famille complété s'il est vide et non confirmé par le vendeur
+//     (jamais d'écrasement) ; la ville du programme est ajoutée à la fin de « lieu », après une virgule, si elle
+//     n'y est pas (la première ville, celle de la page Annonces, ne bouge pas) ; recu_le remis à maintenant,
+//     ce qui la remet dans la fenêtre de 3 jours de la file (elle est redénoncée sur toutes ses villes : règle
+//     actuelle, inchangée) ;
+//   - la trace de l'accord est la note datée « Accord de transmission aux promoteurs donné » (pas de colonne).
 // Version 10 en ligne : anciennes/index_v10.ts.
 //
 // Version 10, en ligne depuis le 30/11/2026 (« Déploie et pousse » d'Alex) ; dépend de
@@ -254,7 +255,7 @@ function adresseIp(req: Request): string {
     req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "inconnue";
 }
 
-const CHAMPS_CONTACT = "id, notes, prenom, nom, nom_famille, nom_confirme, statut, vendeur, activites, lieu, accord_promoteurs";
+const CHAMPS_CONTACT = "id, notes, prenom, nom, nom_famille, nom_confirme, statut, vendeur, activites, lieu";
 
 async function inscrire(req: Request, cors: Record<string, string>) {
   let body: Record<string, unknown>;
@@ -292,8 +293,9 @@ async function inscrire(req: Request, cors: Record<string, string>) {
   const nomFamille = texte(body.nom, 80);
   const accordPromoteurs = body.accord_promoteurs === true;
 
+  // v11 : nouvelle page = nom de famille ET case « promoteurs » obligatoires.
   if (!prenom || !telNorm || body.accord !== true || !RE_EMAIL.test(email) || !RE_CLE.test(cle) ||
-      (avecNom && !nomFamille)) {
+      (avecNom && (!nomFamille || !accordPromoteurs))) {
     return repondre({ error: "champs_manquants" }, 422, cors);
   }
   if (!telValide(telNorm)) return repondre({ error: "telephone_invalide" }, 422, cors);
@@ -338,10 +340,7 @@ async function inscrire(req: Request, cors: Record<string, string>) {
     } catch (_) { selTxt = ""; }
   }
   // v11 : la note garde la trace de l'accord de transmission aux promoteurs (nouvelle page seulement).
-  const accordTxt = avecNom
-    ? (accordPromoteurs ? " Accord de transmission aux promoteurs donné (dénonciation)." :
-      " Accord de transmission aux promoteurs non donné : pas de dénonciation.")
-    : "";
+  const accordTxt = avecNom ? " Accord de transmission aux promoteurs donné (dénonciation)." : "";
   const trace = `[${aujourdhui}] Formulaire visite 3D du site : ${quoi}. Accord de recontact donné.` +
     accordTxt + (selTxt ? " " + selTxt : "");
 
@@ -366,8 +365,6 @@ async function inscrire(req: Request, cors: Record<string, string>) {
         ...(avecNom ? { nom_famille: nomFamille } : {}),
         email, telephone: formatTel(telephone),
         lieu: villeProg || null,
-        // v11 : false = pas d'accord, la file des dénonciations l'écarte (ancienne page comprise).
-        accord_promoteurs: accordPromoteurs,
         message: `Demande de visite 3D sur le site : ${quoi}.`,
         date_lead: aujourdhui,
         statut: "Nouveau",
@@ -437,13 +434,14 @@ async function inscrire(req: Request, cors: Record<string, string>) {
           maj.nom = `${prenomFiche} ${nomFamille}`;
         }
       }
-      // v11 : avec l'accord, la ville du programme rejoint « lieu » (la file dénonce sur les villes de « lieu »)
-      // et l'accord est noté ; sans l'accord, rien ne change ici.
-      if (accordPromoteurs) {
+      // v11 (nouvelle page, accord donné) : la ville du programme rejoint « lieu », à la fin (la file dénonce
+      // sur les villes de « lieu »). recu_le est remis à maintenant dans tous les cas : paternite_recevoir le
+      // fait déjà pour une fiche sans vendeur, on le redit au cas où elle aurait échoué.
+      if (avecNom) {
         const lieu = lieuAvecVille(existant.lieu, villeProg);
         if (lieu) maj.lieu = lieu;
-        if (existant.accord_promoteurs !== true) maj.accord_promoteurs = true;
       }
+      maj.recu_le = nowIso;
       // Une fiche « Perdu » qui revient par le site repasse en « Nouveau » (Alex, 27/11/2026 : « repasse en
       // statut actif »). Aucun autre statut n'est touché.
       if (existant.statut === "Perdu") {
