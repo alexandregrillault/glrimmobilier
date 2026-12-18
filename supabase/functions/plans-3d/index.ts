@@ -1,7 +1,7 @@
 // Visites 3D des programmes sur les pages ville du site (www.glrimmobilier.com/neuf/<ville>/<programme>/).
 //
-// Version 12, PRÉPARÉE le 18/12/2026, NON DÉPLOYÉE (attend « déploie » d'Alex) ; dépend de
-// 20261218_plan_masse_public.sql (neuf_2d_masse_public), à appliquer juste avant.
+// Version 12, en ligne depuis le 18/12/2026 (« Pousse et déploie » d'Alex) ; dépend de
+// 20261218_plan_masse_public.sql (neuf_2d_masse_public), appliquée juste avant.
 // Plan de masse visible, plans des logements fermés (Alex, 18/12/2026, transmis par la session Site : « plan de
 // masse visible », « faut pas que le client puisse voir les plans sur le site ») :
 //   - GET ?p=<clé programme>&doc=masse[&page=n] sans jeton → { url, expire, pages } ; un jeton envoyé est

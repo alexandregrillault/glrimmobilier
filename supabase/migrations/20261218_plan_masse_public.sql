@@ -1,7 +1,6 @@
 -- Plan de masse visible sans formulaire sur la fiche programme du site (Alex, 18/12/2026, transmis par la
 -- session Site : « plan de masse visible »). Utilisée par plans-3d v12 (?p=<clé>&doc=masse[&page=n], sans jeton).
--- PRÉPARÉE le 18/12/2026, NON APPLIQUÉE : à appliquer juste avant le déploiement de plans-3d v12, avec le
--- « déploie » d'Alex.
+-- Appliquée le 18/12/2026, juste avant le déploiement de plans-3d v12 (« Pousse et déploie » d'Alex).
 --
 -- neuf_2d_masse_public(clé programme, page, empreinte de l'adresse) → { statut, chemin, pages } :
 --   mêmes programmes que neuf_2d_masse (ville publiée, ni picking ni nomandat, plan de masse converti) ;
