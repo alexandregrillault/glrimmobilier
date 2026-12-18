@@ -5,7 +5,7 @@
 // GET            → { t15, t20, t25, date_site, fetched_at, cache, stale? }
 // GET ?force=1    → force un nouveau scrape même si le cache est frais
 //
-// Version 2, PRÉPARÉE le 18/12/2026, NON DÉPLOYÉE (attend « déploie » d'Alex) : la page budget du site
+// Version 2, en ligne depuis le 18/12/2026 (« Pousse et déploie » d'Alex) : la page budget du site
 // (https://www.glrimmobilier.com/budget/) est ajoutée aux origines autorisées. Avant, la réponse portait
 // l'origine du CRM seulement, le navigateur la bloquait et la page calculait avec ses taux de secours.
 // Rien d'autre ne change. Version 1 en ligne : anciennes/index_v1.ts.
