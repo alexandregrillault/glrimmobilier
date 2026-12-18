@@ -1,7 +1,8 @@
 -- Retrait de la permission temporaire plans_import_temp_scene3 sur l'espace de stockage « plans ».
 -- Accord d'Alex du 18/12/2026, transmis par la session mère : « Oui, retire-la ».
--- PAS ENCORE APPLIQUÉE : l'outil de Claude a refusé l'instruction (18/12/2026) ; à lancer par Alex dans l'éditeur
--- SQL de Supabase (la dernière ligne seulement).
+-- Lancée par Alex le 18/12/2026 dans l'éditeur SQL de Supabase (l'outil de Claude avait refusé l'instruction).
+-- Contrôles du même jour : la permission n'existe plus, aucun envoi sans compte n'est permis sur storage.objects,
+-- un envoi sans compte dans ce dossier est refusé (« row-level security policy ») et B07.jpg se lit toujours.
 --
 -- Elle permettait à n'importe qui, sans compte (rôle anon), d'envoyer des fichiers dans
 -- plans/programmes/scene-3-plessis-robinson/. Dernier et seul envoi : B07.jpg, le 13/10/2026. Aucun code des
