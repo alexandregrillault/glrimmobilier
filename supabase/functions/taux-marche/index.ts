@@ -4,9 +4,14 @@
 // tableau introuvable), on retombe sur le dernier cache connu (marqué stale:true) plutôt que de casser le simulateur.
 // GET            → { t15, t20, t25, date_site, fetched_at, cache, stale? }
 // GET ?force=1    → force un nouveau scrape même si le cache est frais
+//
+// Version 2, PRÉPARÉE le 18/12/2026, NON DÉPLOYÉE (attend « déploie » d'Alex) : la page budget du site
+// (https://www.glrimmobilier.com/budget/) est ajoutée aux origines autorisées. Avant, la réponse portait
+// l'origine du CRM seulement, le navigateur la bloquait et la page calculait avec ses taux de secours.
+// Rien d'autre ne change. Version 1 en ligne : anciennes/index_v1.ts.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
-const ALLOWED = ['https://alexandregrillault.github.io', 'http://localhost', 'http://127.0.0.1', 'null'];
+const ALLOWED = ['https://alexandregrillault.github.io', 'https://www.glrimmobilier.com', 'http://localhost', 'http://127.0.0.1', 'null'];
 function cors(req: Request) {
   const o = req.headers.get('origin') || '';
   const ok = ALLOWED.some(a => o === a || o.startsWith(a + ':')) || o === '';
