@@ -1,7 +1,6 @@
 -- Contrôle des dépôts de l'edge function perspectives-depot (perspective d'immeuble par programme, espace
 -- public « perspectives », voir 20261218_stockage_perspectives.sql).
--- PRÉPARÉE le 18/12/2026, NON APPLIQUÉE : à appliquer juste avant le déploiement de perspectives-depot,
--- avec l'accord d'Alex.
+-- Appliquée le 18/12/2026, juste avant le déploiement de perspectives-depot (« Déploie » d'Alex).
 --
 -- robot_perspective_verifier(clé du robot, clé publique du programme) :
 --   'acces_refuse' = clé du robot absente ou fausse (même contrôle que robot_plans_2d_verifier et

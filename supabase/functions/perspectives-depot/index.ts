@@ -2,11 +2,10 @@
 // lues par les pages ville du site. Appelée par le robot du Mac (session Pige et robots), qui n'a pas la clé
 // de service.
 //
-// Version 1, PRÉPARÉE le 18/12/2026, NON DÉPLOYÉE (attend « déploie » d'Alex). Modèle : plans2d-depot v2.
+// Version 1, en ligne depuis le 18/12/2026 (« Déploie » d'Alex). Modèle : plans2d-depot v2.
 // verify_jwt = false : le robot n'a que la clé publique et la clé du robot (app_secrets « robot_pige »), que la
 // fonction vérifie elle-même avant tout dépôt ou retrait. Dépend de 20261218_stockage_perspectives.sql
-// (espace, appliquée le 18/12/2026) et de 20261218_perspectives_robot.sql (robot_perspective_verifier, à
-// appliquer avant le déploiement).
+// (espace) et de 20261218_perspectives_robot.sql (robot_perspective_verifier), appliquées le 18/12/2026.
 //
 // Appel : POST, corps JSON
 //   dépôt   : { cle_robot, cle: <clé publique du programme, 12 caractères 0-9a-f>, image: <WebP en base64> }
