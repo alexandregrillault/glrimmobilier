@@ -1418,6 +1418,7 @@
               <th onclick="sortVentes(&#39;promoteur&#39;)" style="cursor:pointer;user-select:none">Promoteur <span id="sort-promoteur" style="color:var(--accent)"></span></th>
               <th onclick="sortVentes(&#39;vendeur&#39;)" style="cursor:pointer;user-select:none">Vendeur <span id="sort-vendeur" style="color:var(--accent)"></span></th>
               <th onclick="sortVentes(&#39;prix&#39;)" style="cursor:pointer;user-select:none">Prix bien <span id="sort-prix" style="color:var(--accent)"></span></th>
+              <th onclick="sortVentes(&#39;honoraires&#39;)" style="cursor:pointer;user-select:none" title="Honoraires HT facturés au promoteur pour cette vente">Honoraires GLR <span id="sort-honoraires" style="color:var(--accent)"></span></th>
               <th onclick="sortVentes(&#39;commission&#39;)" style="cursor:pointer;user-select:none">Comm. vendeur <span id="sort-commission" style="color:var(--accent)"></span></th>
               <th onclick="sortVentes(&#39;date&#39;)" style="cursor:pointer;user-select:none">Date <span id="sort-date" style="color:var(--accent)">↓</span></th>
               <th onclick="sortVentes(&#39;actabilite&#39;)" style="cursor:pointer;user-select:none">Actabilité <span id="sort-actabilite" style="color:var(--accent)"></span></th>
@@ -1426,7 +1427,7 @@
             </tr>
           </thead>
           <tbody id="all-ventes-tbody">
-            <tr><td colspan="10" style="text-align:center;color:var(--muted);padding:18px">Chargement…</td></tr>
+            <tr><td colspan="12" style="text-align:center;color:var(--muted);padding:18px">Chargement…</td></tr>
           </tbody>
         </table>
       </div>
@@ -5645,10 +5646,10 @@ function sortVentes(col) {
     venteSortDir = venteSortDir === 'asc' ? 'desc' : 'asc';
   } else {
     venteSortCol = col;
-    venteSortDir = col === 'date' || col === 'prix' || col === 'actabilite' ? 'desc' : 'asc';
+    venteSortDir = col === 'date' || col === 'prix' || col === 'honoraires' || col === 'actabilite' ? 'desc' : 'asc';
   }
   // Update sort indicators
-  ['programme','client','promoteur','vendeur','prix','commission','date','actabilite','statut'].forEach(c => {
+  ['programme','client','promoteur','vendeur','prix','honoraires','commission','date','actabilite','statut'].forEach(c => {
     const el = document.getElementById('sort-' + c);
     if (el) el.textContent = c === venteSortCol ? (venteSortDir === 'asc' ? '↑' : '↓') : '';
   });
@@ -5664,7 +5665,7 @@ function renderAllVentes() {
      || telContient(v.clientTelephone, telRequete(q)))
   );
   document.getElementById('ventes-count').textContent = ventesFiltered.length + ' vente(s)' + (q ? ' — recherche « ' + venteSearch.trim() + ' »' : ' — ' + (currentPeriod === 'mois' ? currentMois : currentPeriod === 'annee' ? String(currentAnnee) : 'tout'));
-  if (ventesFiltered.length === 0) { tbody.innerHTML = '<tr><td colspan="10"><div class="empty"><div class="empty-icon">—</div><p>' + (q ? 'Aucune vente ne correspond à « ' + venteSearch.trim() + ' »' : 'Aucune vente sur cette période') + '</p></div></td></tr>'; return; }
+  if (ventesFiltered.length === 0) { tbody.innerHTML = '<tr><td colspan="12"><div class="empty"><div class="empty-icon">—</div><p>' + (q ? 'Aucune vente ne correspond à « ' + venteSearch.trim() + ' »' : 'Aucune vente sur cette période') + '</p></div></td></tr>'; return; }
 
   const sorted = [...ventesFiltered].sort((a, b) => {
     let valA, valB;
@@ -5674,6 +5675,7 @@ function renderAllVentes() {
     else if (venteSortCol === 'vendeur') { valA = vendeurName(a.vendeurId).toLowerCase(); valB = vendeurName(b.vendeurId).toLowerCase(); }
     else if (venteSortCol === 'prix') { valA = a.prix||0; valB = b.prix||0; }
     else if (venteSortCol === 'statut') { valA = a.statut||''; valB = b.statut||''; }
+    else if (venteSortCol === 'honoraires') { valA = Number(a.honoraires)||0; valB = Number(b.honoraires)||0; }
     else if (venteSortCol === 'commission') { valA = commissionVente(a); valB = commissionVente(b); }
     else if (venteSortCol === 'actabilite') { valA = a.dateActe||''; valB = b.dateActe||''; }
     else { valA = a.date||''; valB = b.date||''; }
@@ -5688,6 +5690,7 @@ function renderAllVentes() {
     <td style="color:var(--muted)">${v.promoteur || '—'}</td>
     <td>${vendeurName(v.vendeurId)}</td>
     <td>${fmtEur(v.prix)}${venteTvaMention(v)}</td>
+    <td style="font-weight:600;white-space:nowrap">${v.honoraires ? fmtEur2(v.honoraires) + (v.tauxHonoraires ? '<br><span style="font-size:11px;color:var(--muted);font-weight:400">' + String(v.tauxHonoraires).replace('.', ',') + ' % HT</span>' : '') + (Number(v.offreGlr) > 0 ? '<br><span style="font-size:11px;color:var(--muted);font-weight:400">net ' + fmtEur2(honoNet(v)) + ' après offre</span>' : '') : '—'}</td>
     <td style="color:var(--accent)">${v.taux ? fmtEur2(commissionVente(v)) + ' (' + v.taux + '%)' : '—'}</td>
     <td>${new Date(v.date).toLocaleDateString('fr-FR')}</td>
     ${actabiliteCell(v)}
