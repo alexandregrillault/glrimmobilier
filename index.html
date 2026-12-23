@@ -8176,7 +8176,7 @@ async function renderEquipeLeads() {
     // même si la paternité n'est pas (encore) à lui.
     // …et une fiche où il garde un rappel conservé (activites, par = lui) arrive aussi.
     const filtreLeads = encodeURIComponent('(vendeur.eq."' + v.prenom + '",recu_par.cs.[{"vendeur":"' + v.prenom + '"}],activites.cs.[{"par":"' + v.prenom + '"}])');
-    const res = await fetch(SUPABASE_URL + '/rest/v1/contacts?select=id,nom,prenom,nom_famille,nom_confirme,civilite,mode_adresse,email,telephone,conjoint,lieu,budget,typologie,intention,source,vendeur,statut,date_lead,recu_le,rappel_le,statut_maj,rappel_titre,rappel_heure,notes,qualif,reference_annonce,vendeur_depuis,derniere_action_le,paternite_jusqu_au,vendeur_historique,paternite_geree,recu_par,premiere_action_le,budget_min,budget_max,budget_approx,veille_depuis,veille_motif,veille_criteres,veille_ecartes,veille_reveils,veille_avert,activite_masquee_le,prix_annonce,appels,activites,vente_lot,simulations,parrain_id&or=' + filtreLeads + '&order=recu_le.desc.nullslast&limit=1000', {
+    const res = await fetch(SUPABASE_URL + '/rest/v1/contacts?select=id,nom,prenom,nom_famille,nom_confirme,civilite,mode_adresse,email,telephone,conjoint,lieu,budget,typologie,intention,source,vendeur,statut,date_lead,recu_le,rappel_le,statut_maj,rappel_titre,rappel_heure,notes,qualif,reference_annonce,vendeur_depuis,derniere_action_le,paternite_jusqu_au,vendeur_historique,paternite_geree,recu_par,premiere_action_le,budget_min,budget_max,budget_approx,veille_depuis,veille_motif,veille_criteres,veille_ecartes,veille_reveils,veille_avert,activite_masquee_le,prix_annonce,appels,messages_laisses,activites,vente_lot,simulations,parrain_id&or=' + filtreLeads + '&order=recu_le.desc.nullslast&limit=1000', {
       cache: 'no-store',
       headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SB_BEARER }
     });
@@ -9800,6 +9800,7 @@ async function _eqHistoCharger(id) {
       lignes.push({ quand: j.quand, qui: j.acteur, texte: texte, type: j.action });
     });
     (Array.isArray(l.appels) ? l.appels : []).forEach(a => lignes.push({ quand: a.le, qui: a.vendeur, texte: 'Appel sans réponse', type: 'appel' }));
+    (Array.isArray(l.messages_laisses) ? l.messages_laisses : []).forEach(m => lignes.push({ quand: m.le, qui: m.vendeur, texte: EQ_MESSAGE_TYPES[m.type] || 'Message laissé', type: 'message' }));
     rdv.forEach(c => {
       const d = new Date(c.debut);
       lignes.push({ quand: c.reserve_le || c.debut, qui: c.vendeur,
@@ -9834,7 +9835,7 @@ function eqHistoriqueHtml(l) {
   const h = (_eqHisto.id === l.id) ? _eqHisto : { lignes: null, erreur: false };
   const n = h.lignes ? h.lignes.length : null;
   const compteur = h.erreur ? 'indisponible' : n === null ? 'chargement…' : n + ' événement' + (n > 1 ? 's' : '');
-  const couleur = { statut: 'var(--accent)', reattribution: 'var(--warning)', activite: 'var(--success)', appel: 'var(--muted)', rdv: 'var(--accent2)', paternite: 'var(--warning)', creation: 'var(--muted)', notes: 'var(--muted)' };
+  const couleur = { statut: 'var(--accent)', reattribution: 'var(--warning)', activite: 'var(--success)', appel: 'var(--muted)', message: 'var(--accent)', rdv: 'var(--accent2)', paternite: 'var(--warning)', creation: 'var(--muted)', notes: 'var(--muted)' };
   let corps = '';
   if (_eqHistoOuvert) {
     if (h.erreur) corps = '<div style="font-size:12px;color:var(--danger);padding:8px 12px">Historique impossible à charger — réessaie en rouvrant la fiche</div>';
@@ -10887,9 +10888,13 @@ ${(() => {
       ${!STATUTS_FINAUX.includes(cur) ? `<button onclick="eqRdvLienOuvrir('${l.id}')" title="Envoyer un mail au client depuis le CRM, en ton nom — avec ton lien de prise de rendez-vous si tu veux" style="background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:8px 12px;color:var(--text);font-size:12px;cursor:pointer">Écrire au client</button>` : ''}
       ${!['Perdu','Non qualifié'].includes(cur) ? (_avisGoogleCharger(), `<button onclick="eqAvisCopier('${l.id}')" title="Copie un court message de remerciement avec le lien d'avis Google de GLR, prêt à coller dans WhatsApp, un SMS ou un mail" style="background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:8px 12px;color:var(--text);font-size:12px;cursor:pointer">Demander un avis</button>`) : ''}
       ${!STATUTS_FINAUX.includes(cur) ? `<button onclick="eqAppelSansReponse('${l.id}')" title="Il n'a pas décroché : on note la tentative du jour, rien d'autre — ça ne donne pas la paternité" style="background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:8px 12px;color:var(--text);font-size:12px;cursor:pointer">Pas de réponse</button>` : ''}
+      ${!STATUTS_FINAUX.includes(cur) ? `<button onclick="eqMessageLaisse('${l.id}','messagerie')" title="Tu lui as laissé un message vocal sur son répondeur : la date est notée dans l'historique de la fiche, rien d'autre ne change" style="background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:8px 12px;color:var(--text);font-size:12px;cursor:pointer">Messagerie</button>` : ''}
+      ${!STATUTS_FINAUX.includes(cur) ? `<button onclick="eqMessageLaisse('${l.id}','sms')" title="Tu lui as écrit par SMS ou WhatsApp : la date est notée dans l'historique de la fiche, rien d'autre ne change" style="background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:8px 12px;color:var(--text);font-size:12px;cursor:pointer">SMS / WhatsApp</button>` : ''}
     </div>
 
     ${eqAppelsHtml(l)}
+
+    ${eqMessagesHtml(l)}
 
     ${eqHistoriqueHtml(l)}
 
@@ -14638,6 +14643,57 @@ async function eqAppelSansReponse(id) {
   }
   await _eqLeadPatch(id, { statut: 'Sans réponse', statut_maj: new Date().toISOString() });
   await eqAppelsRelire(id);
+}
+
+// Boutons « Messagerie » et « SMS / WhatsApp » de la fiche (demande d'Alex du
+// 23/12/2026) : le commercial note qu'il a laissé un message vocal ou écrit au
+// client. Date et commercial sont écrits par la base (RPC contact_message_laisse,
+// colonne contacts.messages_laisses) et repris dans l'historique de la fiche.
+// Rien d'autre ne bouge : ni statut, ni rappel, ni paternité, ni relance du 3e essai.
+const EQ_MESSAGE_TYPES = { messagerie: 'Message vocal laissé sur la messagerie', sms: 'SMS / WhatsApp envoyé' };
+async function eqMessageLaisse(id, type) {
+  const l = (_eqLeads || []).find(x => x.id === id);
+  if (!l || !EQ_MESSAGE_TYPES[type]) return;
+  try {
+    const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/contact_message_laisse', {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SB_BEARER, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_id: id, p_type: type })
+    });
+    if (!r.ok) {
+      let m = ''; try { m = (await r.json()).message || ''; } catch (e) {}
+      toast('⚠ Message non noté' + (m ? ' : ' + m : ''), 'var(--danger)');
+      return;
+    }
+    const liste = await r.json();
+    l.messages_laisses = Array.isArray(liste) ? liste : (l.messages_laisses || []);
+    toast('✓ Noté dans l\'historique : ' + (type === 'sms' ? 'SMS / WhatsApp' : 'message vocal') + ' — ' + (nomComplet(l) || 'le client'));
+  } catch (e) { toast('⚠ Message non noté (connexion)', 'var(--danger)'); return; }
+  if (typeof _eqFicheId !== 'undefined' && _eqFicheId === id) {
+    _eqFicheRender();
+    _eqHistoCharger(id);
+  }
+}
+
+// Messages laissés depuis la dernière vraie action (même repère que les tentatives
+// d'appel) : le suivi d'un coup d'œil, le détail complet reste dans l'historique
+function eqMessagesHtml(l) {
+  const tout = Array.isArray(l && l.messages_laisses) ? l.messages_laisses : [];
+  const t = l && l.derniere_action_le ? new Date(l.derniere_action_le).getTime() : NaN;
+  const a = (isNaN(t) ? tout : tout.filter(x => new Date(x.le).getTime() > t)).slice().sort((x, y) => new Date(x.le) - new Date(y.le));
+  if (!a.length) return '';
+  const quand = (d) => {
+    const x = new Date(d);
+    const j = x.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+    return j.charAt(0).toUpperCase() + j.slice(1) + ' ' + x.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', 'h');
+  };
+  const puces = a.map(x => `<span style="display:inline-flex;align-items:baseline;gap:5px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:4px 11px;font-size:12px">
+      <span style="font-weight:600">${x.type === 'sms' ? 'SMS / WhatsApp' : 'Messagerie'}</span><span>${_vEsc(quand(x.le))}</span>${x.vendeur ? `<span style="color:var(--muted);font-size:11.5px">${_vEsc(x.vendeur)}</span>` : ''}
+    </span>`).join('');
+  return `<div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:9px 13px;margin:0 0 12px">
+    <span style="font-size:11px;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;white-space:nowrap">${a.length} message${a.length > 1 ? 's' : ''} laissé${a.length > 1 ? 's' : ''}</span>
+    ${puces}
+  </div>`;
 }
 
 // La liste des tentatives est écrite par la base : on la relit après coup
