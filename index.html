@@ -7245,6 +7245,10 @@ function _eqLeadsPopulateSelect() {
 // prématuré tant qu'on ne lui a pas parlé. Il n'est proposé qu'à cet endroit-là.
 const STATUTS_PIPELINE = ['Nouveau','Suivi','Sélections','Retour documentation','Finaliser la vente'];
 const STATUTS_LEAD = ['Nouveau','Suivi','Sélections','Retour documentation','Finaliser la vente','Sans réponse','En veille','Vendu','Perdu','Non qualifié'];
+// Statuts qu'on peut choisir dans une liste (décision d'Alex du 23/12/2026) : plus
+// « Sans réponse », que pose seulement le bouton « Pas de réponse » de la fiche.
+// Un client déjà en « Sans réponse » garde ce statut affiché dans sa liste.
+const STATUTS_CHOIX = STATUTS_LEAD.filter(s => s !== 'Sans réponse');
 // Statuts qui ferment le lead : plus de rappel, plus de sélection, sorti des activités
 // « Non qualifié » = hors cible / pas de projet réel / injoignable définitivement — à ne plus travailler
 const STATUTS_FINAUX = ['Vendu','Perdu','Non qualifié'];
@@ -7290,7 +7294,7 @@ function _eqUpdateExportBtn() {
 // ============================================================
 // Statuts proposés en groupé. « En veille » en est exclu : il demande les
 // critères du client un par un, ça n'a pas de sens en masse.
-const EQ_SEL_STATUTS = ['Sélections','Retour documentation','Finaliser la vente','Sans réponse','Vendu','Perdu','Non qualifié'];
+const EQ_SEL_STATUTS = ['Sélections','Retour documentation','Finaliser la vente','Vendu','Perdu','Non qualifié'];
 
 function _eqSelBarreMaj(){
   const el = document.getElementById('eq-leads-actions');
@@ -10851,7 +10855,7 @@ ${(() => {
              + eqFicheCiviliteHtml(l);
       })()}
       <select onchange="eqLeadStatutChange('${l.id}', this.value)" style="background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:8px 12px;color:var(--text);font-size:13px;cursor:pointer">
-        ${(STATUTS_LEAD.includes(cur) ? STATUTS_LEAD : [cur, ...STATUTS_LEAD]).map(s => `<option value="${esc(s)}" ${s===cur?'selected':''}>${s === 'Stop' ? 'Ne plus contacter' : esc(s)}</option>`).join('')}
+        ${(STATUTS_CHOIX.includes(cur) ? STATUTS_CHOIX : [cur, ...STATUTS_CHOIX]).map(s => `<option value="${esc(s)}" ${s===cur?'selected':''}>${s === 'Stop' ? 'Ne plus contacter' : esc(s)}</option>`).join('')}
       </select>
       ${(() => {
         const auj = new Date().toISOString().slice(0, 10);
@@ -20516,7 +20520,7 @@ function renderContacts() {
   // Mêmes statuts que la fiche client, plus « Ne plus contacter » (désinscrits).
   // Un statut hors liste (ancienne fiche) reste affiché tel quel, sans être proposé.
   const ctOptions = (cur) => {
-    const liste = [...STATUTS_LEAD, 'Stop'];
+    const liste = [...STATUTS_CHOIX, 'Stop'];
     if (cur && !liste.includes(cur)) liste.unshift(cur);
     return liste.map(s => `<option value="${_vEsc(s)}" ${s === (cur || 'Nouveau') ? 'selected' : ''}>${s === 'Stop' ? 'Ne plus contacter' : _vEsc(s)}</option>`).join('');
   };
